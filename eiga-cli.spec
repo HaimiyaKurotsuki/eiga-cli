@@ -88,6 +88,7 @@ player_modules = [
     'eiga_player.browser',
     'eiga_player.browser_page',
     'eiga_player.cli',
+    'eiga_player.detach',
     'eiga_player.main',
     'eiga_player.models',
     'eiga_player.preflight',
@@ -104,7 +105,7 @@ player_modules = [
 ]
 player_asset = files("eiga_player").joinpath("assets/hls.min.js")
 
-# eiga-player 0.2.3 streams magnets locally through libtorrent. It is a binary
+# eiga-player 0.2.4 streams magnets locally through libtorrent. It is a binary
 # extension imported lazily inside the player, so collect it explicitly. Termux
 # has no compatible wheel; there the player falls back to the OS torrent handler.
 try:

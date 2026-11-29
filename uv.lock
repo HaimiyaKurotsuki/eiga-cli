@@ -128,7 +128,7 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.15.0" },
     { name = "certifi", specifier = ">=2024.8.30" },
-    { name = "eiga-player", specifier = "==0.2.3" },
+    { name = "eiga-player", specifier = "==0.2.4" },
     { name = "httpx", extras = ["http2"], specifier = ">=0.28.1" },
     { name = "inquirerpy", specifier = ">=0.3.4" },
     { name = "lxml", specifier = ">=6.1.1" },
@@ -144,7 +144,7 @@ dev = [{ name = "pyinstaller", specifier = ">=6.21.0" }]
 
 [[package]]
 name = "eiga-player"
-version = "0.2.3"
+version = "0.2.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -154,9 +154,9 @@ dependencies = [
     { name = "yt-dlp", version = "2026.10.21", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "yt-dlp", version = "2026.11.23", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e7/a2/51f83bc9d0764d13837ed31aa5dcd6aafed485e3bd6185f8972ac2547962/eiga_player-0.2.3.tar.gz", hash = "sha256:d36b3bf462fffef230ccc125d11c4f8bf046a2cf55301f87bfb93b492fc4d97f", size = 167263, upload-time = "2026-11-29T16:51:22.566Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/0b/9812e2a6aa624aa3460f61a76fae0a61f45a611303d9e7b29a59e2fca89d/eiga_player-0.2.4.tar.gz", hash = "sha256:64ebdf6aa166855c68cd3e2637e893a685b3f7e497a39d58ffed3c83a2fca0f2", size = 170394, upload-time = "2026-11-29T17:53:38.825Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/ba/ef36da050116d104bd9ce5267eaadb9caddc4e2f15a6c50e49cc6443166b/eiga_player-0.2.3-py3-none-any.whl", hash = "sha256:b85bd8f4e05002131c15a3c24ade23c0e298a560cbdb158dc2cdb3ebde04397d", size = 159701, upload-time = "2026-11-29T16:51:21.391Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/12/ed0f4d82d8d224d44d784eca46d920508a296fc90e7656e846e0f4496d35/eiga_player-0.2.4-py3-none-any.whl", hash = "sha256:82e0663737bf836592d22439fd45e5a54d3c2eb4fd16a49e40a0f637a06ca3a1", size = 161946, upload-time = "2026-11-29T17:53:37.169Z" },
 ]
 
 [[package]]

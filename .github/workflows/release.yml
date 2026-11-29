@@ -282,7 +282,7 @@ jobs:
             -e TARGET="${{ matrix.target }}" \
             "${{ matrix.image }}" bash -c '
               set -euxo pipefail
-              # eiga-player 0.2.3 pins libtorrent==2.0.14, which has wheels
+              # eiga-player 0.2.4 pins libtorrent==2.0.14, which has wheels
               # only up to CPython 3.13. Prefer 3.13; never fall back to 3.14.
               PY=/opt/shared-cpython-3.13/bin/python3.13
               if [ ! -x "$PY" ]; then PY=/opt/shared-cpython-3.12/bin/python3.12; fi

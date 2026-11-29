@@ -9,13 +9,13 @@ name = "eiga-cli"
 version = "0.6.8"
 description = "browse and play tamil movies with in ur terminal"
 readme = "README.md"
-# eiga-player 0.2.3 depends on libtorrent==2.0.14, which has no CPython 3.14
+# eiga-player 0.2.4 depends on libtorrent==2.0.14, which has no CPython 3.14
 # wheels yet, so the supported range stops at 3.13.
 requires-python = ">=3.10,<3.14"
 dependencies = [
     "beautifulsoup4>=4.15.0",
     "certifi>=2024.8.30",
-    "eiga-player==0.2.3",
+    "eiga-player==0.2.4",
     "httpx[http2]>=0.28.1",
     "inquirerpy>=0.3.4",
     "lxml>=6.1.1",

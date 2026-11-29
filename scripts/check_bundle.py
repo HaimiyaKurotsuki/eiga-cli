@@ -21,6 +21,7 @@ PLAYER_MODULES = (
     "eiga_player.browser",
     "eiga_player.browser_page",
     "eiga_player.cli",
+    "eiga_player.detach",
     "eiga_player.main",
     "eiga_player.models",
     "eiga_player.preflight",
@@ -82,7 +83,7 @@ def main(argv: list[str]) -> int:
     if missing_modules:
         raise SystemExit(f"Missing installed player modules: {', '.join(missing_modules)}")
 
-    # eiga-player 0.2.3 streams magnets locally with libtorrent. Termux has no
+    # eiga-player 0.2.4 streams magnets locally with libtorrent. Termux has no
     # compatible wheel, so its binary deliberately falls back to the OS handler.
     if target != "termux-aarch64":
         require_prefix(names, "libtorrent/", "libtorrent engine")
