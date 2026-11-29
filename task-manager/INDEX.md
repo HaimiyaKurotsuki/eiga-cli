@@ -14,3 +14,4 @@
 | DONE | 2026-11-29 | Offer Watch option for YTSRS movies | [010-movie-watch-option.md](tasks/010-movie-watch-option.md) |
 | DONE | 2026-11-29 | Honor download intent and label watch-only YTSRS titles | [011-download-intent-and-watch-only.md](tasks/011-download-intent-and-watch-only.md) |
 | DONE | 2026-11-29 | Stream magnets in eiga-player and keep downloads out of it | [012-player-magnet-streaming.md](tasks/012-player-magnet-streaming.md) |
+| DONE | 2026-11-29 | Support eiga-player 0.2.4 detached playback | [013-player-detached-playback.md](tasks/013-player-detached-playback.md) |

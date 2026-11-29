@@ -42,7 +42,7 @@ Run on the machine that will execute the binary. Replace `<target>` with one of
 - [ ] `dist/` contains one executable (`eiga-cli` or `eiga-cli.exe`) and no
       companion `eiga-player` binary.
 - [ ] `<binary> --help` exits 0 and lists `--player-version` but no `--mode`.
-- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.2.3`).
+- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.2.4`).
 - [ ] `<binary> --_yt-dlp --version` prints the bundled yt-dlp version and does
       **not** show an eiga-cli argparse error.
 - [ ] Archive guard passes:
@@ -106,9 +106,13 @@ above; also test one ordinary direct media file URL if available.
       `[pywebview] GTK cannot be loaded` / `QT cannot be loaded` tracebacks.
 - [ ] Zoko stream page → native player window opens, video plays, and there is
       **no** `TLS support is not available` message.
+- [ ] A played link prints `[eiga-player] Playback started in the background`
+      with a PID and log path, and the terminal returns while the window keeps
+      playing (closing the terminal does not kill it).
 - [ ] Referer/cookie-protected media plays inside the player window (no 403).
 - [ ] HLS test stream plays in the player window.
-- [ ] Closing the player window returns to the CLI with a sensible status.
+- [ ] Closing the detached player window ends the background child; eiga-cli's
+      own exit status was already reported when playback launched.
 
 Useful failure simulation (Linux): make executable wrapper scripts that exit 1
 and point the overrides at them. A non-existent override is not enough because

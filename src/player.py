@@ -6,7 +6,12 @@ through ``importlib.resources.files("eiga_player")``, so the PyInstaller spec
 collects that asset from the installed package.
 
 This module owns the argv mapping, platform-specific browser-only mode and the
-player exit-code mapping. ``src/media.py`` only hands over the final URL.
+player status mapping. ``src/media.py`` only hands over the final URL.
+
+Since eiga-player 0.2.4 the CLI detaches playback by default: the player spawns a
+child that owns the stream and window, then returns. The child re-enters the
+frozen binary with ``--_play``, which ``main.py`` dispatches here before parsing
+eiga-cli's own flags.
 """
 
 from __future__ import annotations
@@ -80,7 +85,12 @@ def build_player_argv(url: str, title: str | None = None,
 
 def play(url: str, title: str | None = None, headers: dict | None = None,
          kind: str = "media", fallbacks: tuple[str, ...] = ()) -> bool:
-    """Run the embedded player and map its exit status to eiga-cli's boolean."""
+    """Launch the embedded player and map its launch status to a boolean.
+
+    With the 0.2.4 default, status 0 means the detached child started; playback
+    continues after eiga-cli exits. Explicit ``--no-detach`` requests (not used
+    by this bridge) would instead wait for the player and report its exit code.
+    """
     if browser_only_target():
         os.environ["EIGA_NO_WEBVIEW"] = "1"
     argv = build_player_argv(url, title, headers, kind, fallbacks)

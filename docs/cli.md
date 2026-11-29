@@ -102,15 +102,21 @@ eiga-cli --tamil --latest
 `--help` and `--player-version` exit during `ArgParse().parse()`, before
 `Config()` and before any network request (also noted in `main.py`).
 
-Player exit statuses are mapped inside `src/player.py` to the booleans that
-produce these codes: `0` → success; `1` (no playback path worked), `2` (bad
-player arguments) and `130` (interrupt) → error/interrupt handling in `main()`.
+Player statuses are mapped inside `src/player.py` to the booleans that produce
+these codes: `0` → playback launched; `1` (launch failed, or no playback path
+worked in an explicit foreground run), `2` (bad player arguments) and `130`
+(interrupt) → error/interrupt handling in `main()`. With eiga-player 0.2.4's
+default detached mode, `0` means the background child started; a later playback
+failure is reported in that child's log, not as eiga-cli's exit code.
 
 ## Embedded player
 
 There is no companion player executable. `Media` hands the final URL to
 `src/player.play()`, which calls `eiga_player.cli.main()` in-process with
-`--kind media|stream|magnet`. Play-mode magnets use `--kind magnet`, which
+`--kind media|stream|magnet`. The player now detaches by default: it starts a
+background child that owns the stream and player window, prints its PID and log
+path, and lets the terminal return. The frozen binary re-enters itself with the
+internal `--_play` flag for that child. Play-mode magnets use `--kind magnet`, which
 streams them locally through the player's bundled `libtorrent` engine; download
 mode never calls the player and uses the OS torrent handler directly. Stream URLs
 keep their fragment (YTS passes a dedicated embed URL, not a `#watch` page);
@@ -121,9 +127,10 @@ candidate still gets the system-browser handoff.
 On Termux, aarch64 and Linux hosts without a usable
 GTK/WebKit2/Soup backend the bridge sets `EIGA_NO_WEBVIEW=1`, so the player skips
 the native webview and uses its browser fallback without pywebview import
-tracebacks. The binary also
-accepts the internal `--_yt-dlp` flag before normal parsing; it runs the bundled
-`yt_dlp` module for mpv's shim and is not a source-selection flag.
+tracebacks. The binary also accepts the internal `--_yt-dlp` and `--_play` flags before
+normal parsing: the former runs the bundled `yt_dlp` module for mpv's shim, the
+latter serves the player's detached playback child. Neither is a source-selection
+flag.
 
 ## Language flags
 

@@ -85,9 +85,9 @@ this point.
     `kind="stream"` so the embedded player opens them without a tool prompt.
     `--yts --play` is therefore accepted rather than rejected.
 26. The embedded player is consumed from PyPI as pinned dependency
-    `eiga-player==0.2.3`, not from a vendored source copy. `--player-version`
+    `eiga-player==0.2.4`, not from a vendored source copy. `--player-version`
     reports the installed package version automatically; upgrading the player
-    means bumping the pin and refreshing `uv.lock`. Because 0.2.3 pins
+    means bumping the pin and refreshing `uv.lock`. Because 0.2.4 still pins
     `libtorrent==2.0.14` (wheels only up to CPython 3.13), the project requires
     Python `>=3.10,<3.14`.
 27. Stream failover is a player contract: the provider passes ordered ad-free
@@ -111,3 +111,10 @@ this point.
    completely. The standalone builds collect `libtorrent` on Linux and Windows;
    Termux has no compatible wheel, so its binary skips the engine and falls back
    to the OS torrent handler for play-mode magnets.
+30. `eiga-player 0.2.4` made detached playback the default. eiga-cli keeps that
+   default instead of forcing `--no-detach`: the terminal returns once the
+   player launches, while a detached child owns the stream and window and logs
+   later failures. The frozen binary must dispatch the internal `--_play` flag
+   in `main.py` before argparse, because the player re-enters `sys.executable`
+   with that flag; the bundle checker therefore requires `eiga_player.detach` in
+   the archive. `--_yt-dlp` stays a separate internal dispatcher.

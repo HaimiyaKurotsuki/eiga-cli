@@ -40,9 +40,10 @@ async def run(args: ArgParse, config: Config) -> int:
 
 
 def main() -> int:
-    # Internal yt-dlp mode: the embedded player's mpv shim calls this binary as
-    # `eiga-cli --_yt-dlp ...`. It must be intercepted before eiga-cli's parser.
-    if sys.argv[1:2] == ["--_yt-dlp"]:
+    # Internal player modes: mpv's yt-dlp shim calls this binary as
+    # `eiga-cli --_yt-dlp ...`, and the player re-enters it as `eiga-cli --_play`
+    # to own a detached playback session. Both must bypass eiga-cli's parser.
+    if sys.argv[1:2] and sys.argv[1] in ("--_yt-dlp", "--_play"):
         from src.player import player_main
         return player_main(sys.argv[1:])
     try:

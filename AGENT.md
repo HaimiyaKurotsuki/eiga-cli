@@ -22,9 +22,9 @@ Python 3.10–3.13 terminal CLI (`main.py` → `src/`). Sources: moviesda (`--ta
 - Update `README.md`, `docs/`, task notes and test counts when behavior changes.
 
 ## Player
-- `eiga-player` is a pinned PyPI dependency (`==0.2.3`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts repeatable `--fallback URL` values; stream providers pass ordered alternates so a dead embed can advance before the browser handoff.
+- `eiga-player` is a pinned PyPI dependency (`==0.2.4`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts repeatable `--fallback URL` values; stream providers pass ordered alternates so a dead embed can advance before the browser handoff. Since 0.2.4 it detaches playback by default and reports launch status, not final playback result.
 - `src/player.py` owns the argv mapping and exit-code mapping; `src/media.py` delegates playback to it. Downloads still use external `yt-dlp`/`ffmpeg`/browser, and magnet downloads use the OS torrent handler directly without the player. The PyInstaller spec collects `libtorrent`; Termux builds skip it and fall back to the OS handler.
-- `--_yt-dlp` must be dispatched in `main.py` before argparse; `--player-version` reports the embedded player, not the CLI.
+- `--_yt-dlp` and `--_play` must be dispatched in `main.py` before argparse; the latter is how the player's detached child re-enters the frozen binary. `--player-version` reports the embedded player, not the CLI.
 - One PyInstaller build from `eiga-cli.spec`; no companion player binary. `EIGA_PLAYER_WEBVIEW=0` builds browser-only targets (Termux/aarch64).
 - On Linux, `webview_available()` decides whether a native GTK/WebKitGTK window can exist. `src/player.py` sets `EIGA_NO_WEBVIEW=1` when it cannot, avoiding pywebview import tracebacks.
 

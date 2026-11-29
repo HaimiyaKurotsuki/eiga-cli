@@ -37,6 +37,11 @@ class PlayerBridgeTests(unittest.TestCase):
                           "--kind", "media"],
                          build_player_argv("https://cdn.example/f.mp4"))
 
+    def test_argv_keeps_the_players_default_detached_playback(self):
+        argv = build_player_argv("https://cdn.example/f.mp4")
+        self.assertNotIn("--no-detach", argv)
+        self.assertNotIn("--detach", argv)
+
     def test_argv_passes_fallback_candidates_in_order(self):
         argv = build_player_argv(
             "https://one.example/embed", "Episode", kind="stream",

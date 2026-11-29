@@ -28,7 +28,7 @@ On Termux, the released `termux-aarch64` binary is the simplest option. A source
 pkg install python clang libxml2 libxslt
 python -m pip install . --no-deps
 python -m pip install beautifulsoup4 certifi "httpx[http2]" inquirerpy lxml pywebview rich yt-dlp
-python -m pip install --no-deps --ignore-requires-python "eiga-player==0.2.3"
+python -m pip install --no-deps --ignore-requires-python "eiga-player==0.2.4"
 ```
 
 `vlc` and `mpv` are optional external players: the embedded player uses them first when present, then a player window (where supported), then the browser. On Linux, the native window is used only when PyGObject and WebKitGTK typelibs are actually installed; otherwise it goes straight to the browser fallback without pywebview import tracebacks. `ffmpeg` is optional for downloads. The binary bundles `yt-dlp` for its internal player shim; it can also use a system `yt-dlp` for downloads. Browser handoff is available without any of them, though some servers require the source's referer or cookies and may not work in a separate browser.
@@ -59,9 +59,9 @@ eiga-cli --tamil --latest
 
 ## Embedded player
 
-`eiga-cli --play` calls the pinned `eiga-player` package in-process; there is no companion executable. Ordinary media links go **VLC → mpv → native player window → browser player**; YouTube links go straight to mpv with the bundled `yt-dlp`; embed/watch pages load in the player window (or the browser on Termux/aarch64); magnets are streamed locally through the bundled libtorrent engine, with the OS torrent handler used only if local streaming fails (always the case on Termux, where no compatible libtorrent wheel exists). A stream page that reports `MEDIA_NOT_FOUND` advances to the next supplied candidate before the final browser handoff. The player window includes a signed loopback proxy so referer/cookie-protected media and HLS playlists still work in a browser. Set `EIGA_NO_WEBVIEW=1` to force the browser fallback, or `EIGA_VLC`/`EIGA_MPV` to point at a specific player executable.
+`eiga-cli --play` calls the pinned `eiga-player` package in-process; there is no companion executable. Since 0.2.4 the player detaches playback by default: it starts a background child which owns the stream and player window, prints its PID and log path, and lets the terminal return immediately (the frozen binary re-enters itself with the internal `--_play` flag for that child). Ordinary media links go **VLC → mpv → native player window → browser player**; YouTube links go straight to mpv with the bundled `yt-dlp`; embed/watch pages load in the player window (or the browser on Termux/aarch64); magnets are streamed locally through the bundled libtorrent engine, with the OS torrent handler used only if local streaming fails (always the case on Termux, where no compatible libtorrent wheel exists). A stream page that reports `MEDIA_NOT_FOUND` advances to the next supplied candidate before the final browser handoff. The player window includes a signed loopback proxy so referer/cookie-protected media and HLS playlists still work in a browser. Set `EIGA_NO_WEBVIEW=1` to force the browser fallback, or `EIGA_VLC`/`EIGA_MPV` to point at a specific player executable.
 
-`eiga-cli --player-version` reports the installed player version (currently `eiga-player 0.2.3`, pinned in `pyproject.toml`). The binary also accepts the internal `--_yt-dlp` flag used by mpv's bundled-`yt-dlp` shim; it is not part of the normal search flow.
+`eiga-cli --player-version` reports the installed player version (currently `eiga-player 0.2.4`, pinned in `pyproject.toml`). The binary also accepts the internal `--_yt-dlp` flag used by mpv's bundled-`yt-dlp` shim and `--_play` for the detached playback child; neither is part of the normal search flow.
 
 ## Source configuration
 

@@ -9,9 +9,10 @@ under `if __name__ == "__main__"`.
 
 `main()` does the following, in order:
 
-0. If `sys.argv[1]` is `--_yt-dlp`, it calls `src.player.player_main(sys.argv[1:])`
-   and exits. This internal flag is how the embedded player's mpv shim invokes
-   the bundled `yt_dlp` module; it bypasses all CLI parsing.
+0. If `sys.argv[1]` is `--_yt-dlp` or `--_play`, it calls
+   `src.player.player_main(sys.argv[1:])` and exits. These internal flags are how
+   the embedded player's mpv shim invokes the bundled `yt_dlp` module and how its
+   detached playback child re-enters the frozen binary; both bypass CLI parsing.
 1. `ArgParse().parse()` — parsing/validation happens before any network access
    (`--help` and `--player-version` exit here).
 2. `Config()` — loads local/cached settings.
@@ -36,7 +37,10 @@ jar when one matches the final URL. It constructs
 `Media(resolved.url, resolved.title, config.download_path, headers,
 kind=resolved.kind)` and returns `0` or `1` from `media.process(args.download)`.
 `Media` delegates playback to `src/player.py`, which calls the embedded
-`eiga_player.cli.main()` in-process. `kind="stream"` (set by `YtsProvider` for
+`eiga_player.cli.main()` in-process. Since 0.2.4 the player detaches playback by
+default: it spawns a child (the same frozen binary re-entered with `--_play`) that
+owns the stream and window, while `main()` returns as soon as launch succeeds.
+`kind="stream"` (set by `YtsProvider` for
 watch-only episodes) becomes `--kind stream`. In play mode magnets become
 `--kind magnet` and the player streams them locally through its bundled
 `libtorrent` engine (falling back to the OS torrent handler only if local
@@ -88,7 +92,7 @@ in `src/media.py` and `src/player.py`.
 | `src/media.py` | Safe filenames, external download tools, direct magnet-to-torrent-handler downloads, playback delegation to the embedded player |
 | `src/player.py` | `src/` path bootstrap, `eiga-player` argv mapping, browser-only targets, exit-code mapping |
 | `src/version.py` | `EMBEDDED_PLAYER_VERSION` reported by `--player-version` |
-| `eiga-player` (PyPI, pinned `==0.2.3`) | Installed player package providing playback backends, local `libtorrent` magnet streaming and the `hls.min.js` asset |
+| `eiga-player` (PyPI, pinned `==0.2.4`) | Installed player package providing playback backends, detached playback, local `libtorrent` magnet streaming and the `hls.min.js` asset |
 | `src/scraper.py` | Bounded HTTPS fetch, HTML parsing, link/choice discovery, `Link`/`Page` |
 | `src/utils.py` | URL canonicalization and text filters |
 | `src/providers/base.py` | Shared provider contract and shared resolution flow |

@@ -101,6 +101,17 @@ class MainDispatchTests(unittest.TestCase):
         config_class.assert_not_called()
         parser_class.assert_not_called()
 
+    def test_play_flag_is_dispatched_for_detached_child(self):
+        argv = ["eiga-cli", "--_play"]
+        with patch("sys.argv", argv), \
+             patch("src.player.player_main", return_value=0) as player, \
+             patch("main.Config") as config_class, \
+             patch("main.ArgParse") as parser_class:
+            self.assertEqual(0, main())
+        player.assert_called_once_with(["--_play"])
+        config_class.assert_not_called()
+        parser_class.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
