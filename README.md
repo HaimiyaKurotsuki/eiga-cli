@@ -20,9 +20,9 @@ uv sync
 uv run eiga-cli --help
 ```
 
-For the native player window on Linux desktops, install PyGObject into the `uv` venv first with `uv sync --extra player-webview`; a plain `uv sync`/`uv run` isolates `gi` and uses the browser fallback instead. Termux and aarch64 builds always use the browser fallback.
+For the native player window on Linux desktops, install PyGObject into the `uv` venv first with `uv sync --extra player-webview`; a plain `uv sync`/`uv run` isolates `gi` and uses the browser fallback instead. The aarch64 release build and Termux source installs always use the browser fallback.
 
-On Termux, the released `termux-aarch64` binary is the simplest option. A source install needs Python and the native libraries for `lxml`; because libtorrent has no Termux wheel, install the player without its dependencies and let magnets use the OS torrent handler:
+No Termux binary is published; install from source on Termux. A source install needs Python and the native libraries for `lxml`; because libtorrent has no Termux wheel, install the player without its dependencies and let magnets use the OS torrent handler:
 
 ```bash
 pkg install python clang libxml2 libxslt

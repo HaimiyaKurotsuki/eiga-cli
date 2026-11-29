@@ -118,3 +118,9 @@ this point.
    in `main.py` before argparse, because the player re-enters `sys.executable`
    with that flag; the bundle checker therefore requires `eiga_player.detach` in
    the archive. `--_yt-dlp` stays a separate internal dispatcher.
+ 31. The release matrix no longer publishes `termux-aarch64`. Its `pkg`-based
+    build rotated to random community mirrors; a stale one served conflicting
+    `ncurses` versions and blocked v0.6.9. The three remaining targets
+    (`linux-x86_64`, `linux-aarch64`, `windows-x86_64`) all bundle `libtorrent`;
+    Termux remains supported only as a source install with the OS torrent
+    handler.

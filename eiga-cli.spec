@@ -3,8 +3,8 @@
 
 Based on eiga-player.spec: one Python runtime, one executable, no companion
 player binary. ``EIGA_PLAYER_WEBVIEW=0`` builds the browser-only variant used on
-Termux and aarch64; otherwise the native backend is included when its build
-dependencies are present.
+aarch64 and by local overrides; otherwise the native backend is included when
+its build dependencies are present.
 """
 
 import importlib.util
@@ -106,8 +106,8 @@ player_modules = [
 player_asset = files("eiga_player").joinpath("assets/hls.min.js")
 
 # eiga-player 0.2.4 streams magnets locally through libtorrent. It is a binary
-# extension imported lazily inside the player, so collect it explicitly. Termux
-# has no compatible wheel; there the player falls back to the OS torrent handler.
+# extension imported lazily inside the player, so collect it explicitly. The
+# try/except keeps builds working when no compatible wheel is installed.
 try:
     libtorrent_datas, libtorrent_binaries, libtorrent_hidden = collect_all('libtorrent')
 except Exception:

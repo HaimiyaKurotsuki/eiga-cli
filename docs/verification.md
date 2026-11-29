@@ -88,35 +88,27 @@ added to this repository; the automated tests remain mocked.
   commit message contains `[major]`/`[minor]`. It updates `pyproject.toml`,
   `src/config.py` (the User-Agent version) and `PKGBUILD`, commits the bump,
   and creates or verifies a tag.
-- The `build` job produces four one-file binaries: `linux-x86_64`,
-  `linux-aarch64`, `windows-x86_64` and `termux-aarch64`. Linux builds run in
-  manylinux_2_28 shared CPython images (CPython 3.13, because `libtorrent` has
-  no 3.14 wheel); the Termux build compiles the PyInstaller bootloader with
-  Termux clang and runs on a native aarch64 runner (no QEMU emulation, which
-  made it ~14x slower). All four build from `eiga-cli.spec` and rename
-  `dist/eiga-cli` to the versioned artifact name.
-- Linux and Termux use `scripts/install_build_deps.py` to install the runtime
+- The `build` job produces three one-file binaries: `linux-x86_64`,
+  `linux-aarch64` and `windows-x86_64`. Linux builds run in manylinux_2_28
+  shared CPython images (CPython 3.13, because `libtorrent` has no 3.14 wheel);
+  `linux-aarch64` runs on a native aarch64 runner. All three build from
+  `eiga-cli.spec` and rename `dist/eiga-cli` to the versioned artifact name.
+  There is no `termux-aarch64` artifact: Termux users install from source.
+- Linux uses `scripts/install_build_deps.py` to install the runtime
   requirements and the pinned `eiga-player` without resolving its Linux-only
   `PyGObject` dependency, which needs cairo/WebKit headers those images lack.
-  The helper then installs the player's `libtorrent` requirement where a wheel
-  exists; Termux skips it and uses the OS torrent handler.
-  The Termux step pins `$PREFIX/etc/apt/sources.list` to the official
-  `packages.termux.dev` repository and exports `TERMUX_PKG_NO_MIRROR_SELECT=1`
-  before `pkg update`. Without this, `pkg` picks a random community mirror; a
-  stale one can make `apt` abort with conflicting `ncurses` versions and fail
-  the Termux job, which skips publishing the release (as happened for v0.6.9).
-  Native player dependencies are then attempted for `linux-x86_64` (cairo/GTK/
-  WebKitGTK headers plus `player-webview`); when unavailable, the spec falls
-  back to the browser-only player automatically. `linux-aarch64` and
-  `termux-aarch64` set `EIGA_PLAYER_WEBVIEW=0` unconditionally. Windows uses
-  WebView2 via pywebview.
-- Every artifact is checked inside the environment that built it (so Termux
-  and Windows binaries are never executed on a mismatched host): `--help`,
-  `--player-version`, `--_yt-dlp --version`, and `scripts/check_bundle.py`.
-  The latter checks `hls.min.js`, the installed player and torrent modules,
-  `libtorrent` (except Termux), `libssl`/`libcrypto`, the GNUTLS chain when a
-  native GTK backend is bundled, and an uncompressed Python DLL on Windows.
-- The `release` job publishes a GitHub release with the four artifacts.
+  The helper then installs the player's `libtorrent` requirement. Native player
+  dependencies are attempted for `linux-x86_64` (cairo/GTK/WebKitGTK headers
+  plus `player-webview`); when unavailable, the spec falls back to the
+  browser-only player automatically. `linux-aarch64` sets
+  `EIGA_PLAYER_WEBVIEW=0` unconditionally. Windows uses WebView2 via pywebview.
+- Every artifact is checked inside the environment that built it (so a Windows
+  binary is never executed on a Linux host): `--help`, `--player-version`,
+  `--_yt-dlp --version`, and `scripts/check_bundle.py`. The latter checks
+  `hls.min.js`, the installed player and torrent modules, `libtorrent`,
+  `libssl`/`libcrypto`, the GNUTLS chain when a native GTK backend is bundled,
+  and an uncompressed Python DLL on Windows.
+- The `release` job publishes a GitHub release with the three artifacts.
 - The workflow comments describe the `RELEASE_TOKEN` secret for cases where
   `GITHUB_TOKEN` lacks workflow scope. The project owner reports that the
   automatic release build works without problems; whether that secret is

@@ -246,14 +246,6 @@ jobs:
             suffix: windows-x86_64
             ext: ".exe"
             image: ""
-          - target: termux-aarch64
-            # Use a native aarch64 host. On an x86_64 runner the whole Termux
-            # build (pkg installs, clang bootloader, PyInstaller) runs under
-            # QEMU and takes ~14 min instead of ~2-3 min.
-            runner: ubuntu-24.04-arm
-            suffix: termux-aarch64
-            ext: ""
-            image: termux/termux-docker:aarch64
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -338,64 +330,6 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Binary check failed: $($flags -join ' ')" }
           }
 
-      # Termux is Bionic (not glibc). PyInstaller must compile its bootloader
-      # with Termux clang and link the SysV semaphore shim; the prebuilt Linux
-      # bootloader would not work here. The `ldd` package is required because
-      # PyInstaller calls it at import time and to resolve native libraries.
-      - name: Build Android / Termux aarch64 binary (Bionic)
-        if: matrix.target == 'termux-aarch64'
-        shell: bash
-        run: |
-          set -euo pipefail
-          chmod -R a+rwX "$GITHUB_WORKSPACE"
-          # --platform matches the native ARM runner, so Docker runs this
-          # image directly; no binfmt/QEMU emulation is involved.
-          docker run --rm --privileged --platform linux/arm64 \
-            -v "$GITHUB_WORKSPACE:/work" -w /work \
-            -e BASE_NAME="$BASE_NAME" \
-            termux/termux-docker:aarch64 \
-            /entrypoint.sh bash -c '
-              set -euxo pipefail
-              # The Termux entrypoint re-execs via `env -i` with a whitelist,
-              # so docker -e variables are dropped. Pass it as an argument.
-              BASE_NAME="$1"
-              export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
-              export TMPDIR="$PREFIX/tmp"
-              mkdir -p "$TMPDIR"
-              # `pkg` picks a random community mirror when none is selected.
-              # Some of those mirrors serve stale metadata: the v0.6.9 run
-              # picked one whose ncurses-ui-libs required an older ncurses than
-              # the package index offered, so apt aborted with exit code 100.
-              # Pin the official repository and disable mirror rotation so
-              # every build resolves one consistent set of package versions.
-              printf 'deb https://packages.termux.dev/apt/termux-main/ stable main\n' \
-                > "$PREFIX/etc/apt/sources.list"
-              export TERMUX_PKG_NO_MIRROR_SELECT=1
-              pkg update -y
-              pkg install -y python python-lxml ldd clang binutils make pkg-config \
-                libxml2 libxslt libandroid-sysv-semaphore
-              export LDFLAGS="-landroid-sysv-semaphore"
-              export PYINSTALLER_COMPILE_BOOTLOADER=1
-              # Termux clang marks strtok() deprecated; the PyInstaller waf
-              # build adds -Werror when compiling its bootloader, which turns
-              # that warning into a hard failure. Disable the warning category.
-              export CFLAGS="-Wno-deprecated-declarations"
-              python -m pip install --upgrade pip setuptools wheel
-              python -m pip install --no-binary=pyinstaller "pyinstaller>=6.21.0"
-              # Termux has no GTK/WebKitGTK: install the same pinned player as
-              # the other targets, but skip PyGObject and force the browser
-              # fallback instead of a native player window.
-              python scripts/install_build_deps.py
-              export EIGA_PLAYER_WEBVIEW=0
-              python -m PyInstaller --clean --noconfirm eiga-cli.spec
-              mv dist/eiga-cli "dist/$BASE_NAME"
-              test -f "dist/$BASE_NAME"
-              python scripts/check_bundle.py "dist/$BASE_NAME" "termux-aarch64"
-              "dist/$BASE_NAME" --help >/dev/null
-              "dist/$BASE_NAME" --player-version
-              "dist/$BASE_NAME" --_yt-dlp --version
-            ' termux-build "$BASE_NAME"
-
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
@@ -417,7 +351,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download all four binaries
+      - name: Download all three binaries
         uses: actions/download-artifact@v4
         with:
           path: release-assets

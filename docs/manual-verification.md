@@ -32,12 +32,12 @@ prefer a local HTTP server or a small test file over a live third-party site.
 ## 1. Fresh build and binary-level checks
 
 Run on the machine that will execute the binary. Replace `<target>` with one of
-`linux-x86_64`, `linux-aarch64`, `windows-x86_64`, `termux-aarch64`.
+`linux-x86_64`, `linux-aarch64`, `windows-x86_64`.
 
 - [ ] Build from the spec, not from `main.py`:
       `uv run pyinstaller --clean --noconfirm eiga-cli.spec`
-- [ ] Browser-only variant built with `EIGA_PLAYER_WEBVIEW=0` on Termux and
-      Linux aarch64; full native backend attempted on Linux x86_64 (with
+- [ ] Browser-only variant built with `EIGA_PLAYER_WEBVIEW=0` on Linux aarch64;
+      full native backend attempted on Linux x86_64 (with
       `uv sync --extra player-webview`) and Windows x86_64.
 - [ ] `dist/` contains one executable (`eiga-cli` or `eiga-cli.exe`) and no
       companion `eiga-player` binary.
@@ -127,7 +127,7 @@ EIGA_VLC=/tmp/eiga-fail/vlc EIGA_MPV=/tmp/eiga-fail/mpv \
   dist/eiga-cli --tamil --search <title> --play
 ```
 
-## 4. Browser-only targets: Termux aarch64 and Linux aarch64
+## 4. Browser-only target: Linux aarch64
 
 - [ ] Binary runs on the target; `--help`, `--player-version` and
       `--_yt-dlp --version` work there.

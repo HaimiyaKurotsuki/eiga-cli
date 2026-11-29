@@ -41,7 +41,6 @@ TARGETS = frozenset({
     "linux-x86_64",
     "linux-aarch64",
     "windows-x86_64",
-    "termux-aarch64",
 })
 
 # Names are prefixes because shared-library version suffixes vary by distro.
@@ -83,10 +82,8 @@ def main(argv: list[str]) -> int:
     if missing_modules:
         raise SystemExit(f"Missing installed player modules: {', '.join(missing_modules)}")
 
-    # eiga-player 0.2.4 streams magnets locally with libtorrent. Termux has no
-    # compatible wheel, so its binary deliberately falls back to the OS handler.
-    if target != "termux-aarch64":
-        require_prefix(names, "libtorrent/", "libtorrent engine")
+    # eiga-player 0.2.4 streams magnets locally with libtorrent.
+    require_prefix(names, "libtorrent/", "libtorrent engine")
 
     if target == "windows-x86_64":
         require_prefix(names, "libssl-3", "OpenSSL library")

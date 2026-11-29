@@ -121,8 +121,8 @@ window → browser; watch pages → player window → browser; magnets → local
 `libtorrent` stream → normal playback chain (OS torrent handler only as the
 player's last-resort fallback). The PyInstaller spec collects `hls.min.js` and
 the `libtorrent` extension from the installed packages, plus (where available)
-the WebKitGTK/WebView2 backend. Termux builds skip `libtorrent` and use the OS
-handler.
+the WebKitGTK/WebView2 backend. All three release binaries include `libtorrent`;
+Termux has no published binary and uses the OS handler from a source install.
 
 ## Fetching and security rules in `src/scraper.py`
 
