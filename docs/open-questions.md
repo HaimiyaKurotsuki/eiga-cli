@@ -46,3 +46,40 @@ this point.
     invalid endpoints.
 17. `headers` is kept as-is. It is used by the HTTP client and the media layer,
     and the owner accepted the recommendation to leave it in place.
+18. The YTSRS provider is built in the lab first, then ported into `src/`; the
+    lab prototype and its 10 passing offline tests remain in `lab/` for
+    reference.
+19. `--yts` output is the **raw `magnet:` link** from `a.magnet-link[href]`, not
+    a `.torrent` URL and not a stream URL.
+20. YTS is search-only: `--yts` requires `--search`, `--latest` is unsupported,
+    and `-y/--year` is appended to the query unless the title already ends in
+    that year. Movies and series are both included.
+21. Series selection is two-stage: "Season / whole-show packs" versus
+    "Individual episodes". Packs come from `#episodes div.fold[id]` qboxes;
+    episodes use the season strip JSON (`f` marks standalone files) and the
+    episode page `#torrents`; an `[file]` episode then asks Download (magnet) or
+    Watch in the embedded player, while `[watch only]` goes straight to it.
+22. Watch-only episodes open a dedicated embed player URL from the page's
+    `srvMixin` server list (preferring the ad-free `VidSrc VIP` embed), explicitly
+    labelled as a stream page, never as a torrent. The YTS catalogue page
+    with `#watch` is only a last resort when no server list is available. The raw
+    `lightserv/tv/...` `data-watch` URL was tried first, but it is an iframe
+    handover page and fails when opened directly. Direct HLS URLs are protected
+    by short-lived, IP-bound tokens inside the embeds, so they cannot be offered
+    as stable links.
+23. Magnets are never written to `CatalogueCache` because `secure_url()`
+    rejects non-HTTPS URLs. Only YTS search results are cached by exact URL.
+24. All three domains (`moviesda`, `isaidub`, `yts`) are required by
+    `validate_domains()`. The remote GitHub config still needs the `yts` key;
+    until it is added, startup logs a refresh failure and uses local defaults
+    (accepted by the owner).
+25. The deferred `--play`/magnet question is resolved in code: magnets are
+    handed to the OS torrent handler by the embedded player from both
+    `Media.download()` and `Media.stream()` (never VLC/yt-dlp/ffmpeg), and
+    browser-stream links carry `kind="stream"` so the embedded player opens
+    them without a tool prompt. `--yts --play` is therefore accepted rather
+    than rejected.
+26. The embedded player is consumed from PyPI as pinned dependency
+    `eiga-player==0.1.9`, not from a vendored source copy. `--player-version`
+    reports the installed package version automatically; upgrading the player
+    means bumping the pin and refreshing `uv.lock`.

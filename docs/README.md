@@ -7,17 +7,24 @@ decisions and the project owner's answers are collected in
 [open-questions.md](open-questions.md).
 
 Scope: this tree has the provider-based CLI described in
-`task-manager/tasks/001-change-arci.md` (marked DONE) plus the `--english`
-support from `task-manager/tasks/003-add-english-movies.md` (marked DONE).
-`pyproject.toml` declares version `0.6.4`.
+`task-manager/tasks/001-change-arci.md` (marked DONE), the `--english` support
+from `task-manager/tasks/003-add-english-movies.md` (marked DONE), and the
+`--yts` movie/series magnet provider from
+`task-manager/tasks/004-add-yts-provider.md` (marked DONE), and the embedded
+`eiga-player` merge from `task-manager/tasks/005-add-player.md` and
+`task-manager/tasks/006-merge-player-single-binary.md` (both marked DONE).
+The player is now consumed as pinned PyPI dependency `eiga-player==0.1.9`
+(`task-manager/tasks/007-refactoring-eiga-player.md`); no player source is vendored.
+`pyproject.toml` declares version `0.6.6`.
 
 | Document | What it covers |
 | --- | --- |
 | [architecture.md](architecture.md) | Entry point, module map, end-to-end request flow, provider boundary |
 | [cli.md](cli.md) | Flags, validation rules, exit codes, examples |
-| [providers.md](providers.md) | Provider contract, all three providers, resolution steps, implemented and planned language flags |
+| [providers.md](providers.md) | Provider contract, all four providers, resolution steps, magnets and embedded-player streams, language flags |
 | [configuration.md](configuration.md) | Config sources, endpoint templates, refresh/load order, cache paths |
 | [verification.md](verification.md) | Test layout, commands, build/release workflow |
+| [manual-verification.md](manual-verification.md) | Desktop/device checklist for GUI playback and target-specific fallbacks |
 | [open-questions.md](open-questions.md) | Owner-confirmed decisions (no unresolved items) |
 
 User-facing install/usage instructions remain in `README.md`, and contributor

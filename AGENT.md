@@ -1,0 +1,37 @@
+# Agent notes
+
+Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`), isaidub (`--english`/`--dubbed`), YTSRS (`--yts`).
+
+## Layout
+- `src/providers/` — one package per provider; shared contract in `src/providers/base.py`.
+- `src/argparser.py`, `src/config.py`, `src/scraper.py`, `src/media.py` — flags, domains/endpoints, fetching, handoff.
+- `config/config.json` — local domains/endpoints; remote GitHub config supplies **domains only**.
+- `lab/` — experiments and site analysis; `tests/` — offline `httpx.MockTransport` tests.
+
+## Rules
+- Prove scraping changes in `lab/` first, then port to `src/`.
+- `validate_domains()` requires exactly `moviesda`, `isaidub`, `yts`; never hardcode source paths (use `endpoints`).
+- `--yts` requires `--search`; no `--latest`; `--year` is appended only if the title lacks it.
+- YTS output is the site's raw `magnet:` link (never `.torrent`); group releases by quality with counts, sort by seeds.
+- Series picker is two-stage: packs vs individual episodes. `[file]` episodes ask Download/Watch; `[watch only]` goes straight to the browser player.
+- Watch fallback is a dedicated embed player from `srvMixin` (prefer ad-free `VidSrc VIP`); never return `lightserv/...` or the whole catalogue page. HLS is token/IP-bound; no stable direct media URL.
+- `kind="stream"` becomes `--kind stream` for the embedded player; magnets become `--kind magnet` and go to the OS torrent handler. Both bypass `yt-dlp`/`ffmpeg`/`vlc`. Preserve `#watch` fragments for stream links.
+- Never cache magnets in `CatalogueCache` (`secure_url()` rejects non-HTTPS).
+- Don't overwrite unrelated uncommitted files (e.g. `pyproject.toml`, `uv.lock`, `.vscode/`, `yes u are correct.md`).
+- Update `README.md`, `docs/`, task notes and test counts when behavior changes.
+
+## Player
+- `eiga-player` is a pinned PyPI dependency (`==0.1.9`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version.
+- `src/player.py` owns the argv mapping and exit-code mapping; `src/media.py` delegates playback to it. Downloads still use external `yt-dlp`/`ffmpeg`/browser.
+- `--_yt-dlp` must be dispatched in `main.py` before argparse; `--player-version` reports the embedded player, not the CLI.
+- One PyInstaller build from `eiga-cli.spec`; no companion player binary. `EIGA_PLAYER_WEBVIEW=0` builds browser-only targets (Termux/aarch64).
+- On Linux, `webview_available()` decides whether a native GTK/WebKitGTK window can exist. `src/player.py` sets `EIGA_NO_WEBVIEW=1` when it cannot, avoiding pywebview import tracebacks.
+
+## Verify
+```bash
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/python -m compileall -q main.py src scripts
+uv run pyinstaller --clean --noconfirm eiga-cli.spec
+dist/eiga-cli --help && dist/eiga-cli --player-version && dist/eiga-cli --_yt-dlp --version
+.venv/bin/python scripts/check_bundle.py dist/eiga-cli linux-x86_64
+```

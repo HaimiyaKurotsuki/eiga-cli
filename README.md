@@ -1,6 +1,6 @@
 # eiga-cli
 
-A terminal app for finding Tamil, Tamil dubbed and English movie releases on supported public sources. It lets you choose a release, quality and server, then open the media URL in a browser, download it with `yt-dlp` or `ffmpeg`, or play it with `vlc`.
+A terminal app for finding Tamil, Tamil dubbed, English and YTSRS movie/series releases on supported public sources. It lets you choose a release, quality and server, then play the media URL with the embedded `eiga-player`, download it with `yt-dlp` or `ffmpeg`, open it in a browser, or hand a YTSRS `magnet:` link to your torrent app. The standalone executable contains both tools in one binary.
 
 ## Install
 
@@ -20,18 +20,20 @@ uv sync
 uv run eiga-cli --help
 ```
 
+For the native player window on Linux desktops, install PyGObject into the `uv` venv first with `uv sync --extra player-webview`; a plain `uv sync`/`uv run` isolates `gi` and uses the browser fallback instead. Termux and aarch64 builds always use the browser fallback.
+
 On Termux, install Python and the native libraries needed to build `lxml` before running `python -m pip install .`:
 
 ```bash
 pkg install python clang libxml2 libxslt
 ```
 
-`vlc`, `ffmpeg` and `yt-dlp` are optional external programs. Install the ones you intend to use. Browser handoff is available without them, though some servers require the source's referer or cookies and may not work in a separate browser.
+`vlc` and `mpv` are optional external players: the embedded player uses them first when present, then a player window (where supported), then the browser. On Linux, the native window is used only when PyGObject and WebKitGTK typelibs are actually installed; otherwise it goes straight to the browser fallback without pywebview import tracebacks. `ffmpeg` is optional for downloads. The binary bundles `yt-dlp` for its internal player shim; it can also use a system `yt-dlp` for downloads. Browser handoff is available without any of them, though some servers require the source's referer or cookies and may not work in a separate browser.
 
 To build a standalone executable on Linux or Windows, run `uv sync` followed by:
 
 ```bash
-uv run pyinstaller --clean --onefile --name eiga-cli main.py
+uv run pyinstaller --clean --noconfirm eiga-cli.spec
 ```
 
 The executable is written to `dist/`. `install.sh` and `install.ps1` build and install it on their respective platforms.
@@ -44,15 +46,23 @@ eiga-cli --tamil --dubbed -s "Spider Man"
 eiga-cli --tamil --dubbed -s virus -y 2026
 eiga-cli --english -s "Spider Man"
 eiga-cli --english -s avatar -y 2009
+eiga-cli --yts -s "spider man 2026"
+eiga-cli --yts -s jjk -y 2020
 eiga-cli --tamil -s vikram --play
 eiga-cli --tamil --latest
 ```
 
-`--tamil` selects the moviesda provider. `--english -s MOVIE` searches isaidub's Hollywood-in-English catalogue with the same scraping and resolution flow; it requires `--search` and cannot be combined with `--tamil`, `--dubbed` or `--latest`. `--tamil --dubbed -s MOVIE` searches **both** dubbed catalogues and shows one combined result list: moviesda for Indian-language dubs (malayalam, bollywood, ...) and isaidub for overseas dubs (hollywood, china, japan, ...). Results are tagged `[Moviesda]` or `[Isaidub]`; a title present on both sites appears twice so either source can be chosen. Each catalogue is queried independently — if one fails, the other source's results are still shown with a warning. `--dubbed` requires `--search`. `--tamil --latest` uses the moviesda latest-releases endpoint; `--tamil --dubbed --latest` is not supported yet. The old `list-latest` and `list-dubbed` commands are gone. Searches are case-insensitive. A four-digit year narrows the catalogue; it is required for titles that start with a number or Tamil letter. The English catalogue has no year-based URL, so `--english -y YEAR` keeps only results whose title contains that year. Download is the default action, and `--play` launches `vlc`. Each provider owns discovery and the interactive movie, quality, episode and server selection, and returns only the final media link to the unchanged playback/download layer. Providers collect every episode/file page in a listing before prompting; if some pages fail, they remain available as `Open episode page N` choices instead of disappearing. Resolved media URLs are canonicalized (spaces encoded, existing escapes and query tokens preserved) before being handed to `vlc`, `yt-dlp`, `ffmpeg` or the browser. VLC 3.x only accepts dedicated `http-user-agent` and `http-referrer` HTTP options, passed as per-item `:name=value` arguments; it cannot send a `Cookie` header from the command line, so use the browser or download option for sources that require cookies. `eiga-cli --help` lists all options without accessing the network.
+`--tamil` selects the moviesda provider. `--english -s MOVIE` searches isaidub's Hollywood-in-English catalogue with the same scraping and resolution flow; it requires `--search` and cannot be combined with `--tamil`, `--dubbed` or `--latest`. `--yts -s MOVIE` searches the YTSRS movie **and** series catalogue; it requires `--search`, does not support `--latest`, and cannot be combined with `--tamil`, `--english` or `--dubbed`. The optional `--year` is appended to the query unless the title already ends with it. Results are tagged `[YTS]`; releases are grouped by quality (with counts) before the final picker, and each group is sorted by seed count so the healthiest copies are first. For series you first choose between packs (season / whole-show) and individual episodes; an individual episode marked `[file]` then asks **Download (magnet)** or **Watch in browser**, while `[watch only]` goes straight to the browser player. Every download is the site's raw `magnet:` link, opened in your default torrent app; episodes without a standalone file open a dedicated browser player (the ad-free `VidSrc VIP` embed where available), not the whole catalogue page; direct HLS URLs are token/IP-bound in those embeds and cannot be offered as stable links. Magnets and stream pages are handed to the embedded `eiga-player` (torrent handler or browser/player window), never to `yt-dlp`/`ffmpeg`/`vlc`. `--tamil --dubbed -s MOVIE` searches **both** dubbed catalogues and shows one combined result list: moviesda for Indian-language dubs (malayalam, bollywood, ...) and isaidub for overseas dubs (hollywood, china, japan, ...). Results are tagged `[Moviesda]` or `[Isaidub]`; a title present on both sites appears twice so either source can be chosen. Each catalogue is queried independently — if one fails, the other source's results are still shown with a warning. `--dubbed` requires `--search`. `--tamil --latest` uses the moviesda latest-releases endpoint; `--tamil --dubbed --latest` is not supported yet. The old `list-latest` and `list-dubbed` commands are gone. Searches are case-insensitive. A four-digit year narrows the catalogue; it is required for titles that start with a number or Tamil letter. The English catalogue has no year-based URL, so `--english -y YEAR` keeps only results whose title contains that year. Download is the default action, and `--play` uses the embedded `eiga-player` for ordinary media links; for YTS it hands the magnet to your torrent app. Each provider owns discovery and the interactive movie, quality, episode and server selection, and returns only the final media link to the playback/download layer. Providers collect every episode/file page in a listing before prompting; if some pages fail, they remain available as `Open episode page N` choices instead of disappearing. Resolved media URLs are canonicalized (spaces encoded, existing escapes and query tokens preserved) before being handed to the embedded player, `yt-dlp`, `ffmpeg` or the browser. The embedded player passes the user agent and referer to VLC/mpv using each tool's own flags and carries cookies into its player window and browser proxy. `eiga-cli --help` lists all options without accessing the network.
+
+## Embedded player
+
+`eiga-cli --play` calls the pinned `eiga-player` package in-process; there is no companion executable. Ordinary media links go **VLC → mpv → native player window → browser player**; YouTube links go straight to mpv with the bundled `yt-dlp`; embed/watch pages load in the player window (or the browser on Termux/aarch64); magnets go to the OS torrent handler. The player window includes a signed loopback proxy so referer/cookie-protected media and HLS playlists still work in a browser. Set `EIGA_NO_WEBVIEW=1` to force the browser fallback, or `EIGA_VLC`/`EIGA_MPV` to point at a specific player executable.
+
+`eiga-cli --player-version` reports the installed player version (currently `eiga-player 0.1.9`, pinned in `pyproject.toml`). The binary also accepts the internal `--_yt-dlp` flag used by mpv's bundled-`yt-dlp` shim; it is not part of the normal search flow.
 
 ## Source configuration
 
-At startup, the CLI fetches the `domains` from [this repository's config](https://github.com/HaimiyaKurotsuki/eiga-cli/blob/main/config/config.json). The request has an eight-second timeout. A valid response is saved as the last known good domain pair under `~/.cache/eiga-cli/config.json` (or `%LOCALAPPDATA%\eiga-cli\config.json` on Windows); the local config file itself is not rewritten. If the request fails, the saved domains are used; if there is no cache, the local config or built-in defaults are used. The remote file can change the two source domains without a CLI release. Other settings, including download path, remain local. The CLI deliberately uses its built-in repository URL as the update source, so a remote file cannot redirect future configuration requests.
+At startup, the CLI fetches the `domains` from [this repository's config](https://github.com/HaimiyaKurotsuki/eiga-cli/blob/main/config/config.json). The request has an eight-second timeout. A valid response is saved as the last known good set of three domains under `~/.cache/eiga-cli/config.json` (or `%LOCALAPPDATA%\eiga-cli\config.json` on Windows); the local config file itself is not rewritten. If the request fails, the saved domains are used; if there is no cache, the local config or built-in defaults are used. The remote file can change the three source domains without a CLI release. Other settings, including download path, remain local. The CLI deliberately uses its built-in repository URL as the update source, so a remote file cannot redirect future configuration requests.
 
 When running from a source checkout, edit `config/config.json` for `download_path`, `headers`, `junk_titles`, or `endpoints`. All catalogue paths are in `endpoints` — including the `{first}` and `{year}` templates — so no source path is hardcoded in the providers. Missing or invalid endpoint values fall back to built-in defaults, so older config files keep working. A standalone executable reads local settings from `~/.config/eiga-cli/config.json` (or `%APPDATA%\eiga-cli\config.json` on Windows) if that file exists. The file may contain the same fields as the repository config. An invalid domain update never replaces the last known good domains.
 
@@ -62,7 +72,12 @@ The source websites may change their HTML or links independently of their domain
 
 ```bash
 python -m unittest discover -s tests -v
-python -m compileall -q main.py src
+python -m compileall -q main.py src scripts
+uv run pyinstaller --clean --noconfirm eiga-cli.spec
+dist/eiga-cli --help
+dist/eiga-cli --player-version
+dist/eiga-cli --_yt-dlp --version
+python scripts/check_bundle.py dist/eiga-cli linux-x86_64
 ```
 
 ## Project docs
@@ -74,6 +89,7 @@ Internal design notes derived from the source and confirmed by the maintainer ar
 - [Providers](docs/providers.md) — provider contract and each source's behavior
 - [Configuration](docs/configuration.md) — config fields, refresh, cache paths
 - [Verification](docs/verification.md) — tests and build/release workflow
+- [Manual verification](docs/manual-verification.md) — GUI playback and target-specific fallback checklist
 - [Open questions](docs/open-questions.md) — confirmed decisions and remaining items
 
 ## Disclaimer
