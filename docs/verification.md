@@ -15,7 +15,7 @@ With `uv`, the same commands are prefixed with `uv run`, and `uv sync` sets up
 the environment. `uv run eiga-cli --help` checks the installed console script
 without network access.
 
-At the time these notes were written, the full suite reported 100 tests, all OK,
+At the time these notes were written, the full suite reported 106 tests, all OK,
 and `compileall` produced no output. A local one-file build was smoke-tested with
 `--help`, `--player-version` and `--_yt-dlp --version`; the archive contains
 `eiga_player/assets/hls.min.js` and the OpenSSL libraries.
@@ -26,11 +26,11 @@ and `compileall` produced no output. A local one-file build was smoke-tested wit
 | --- | --- |
 | `tests/test_argparser.py` | Provider flag combinations, `--player-version`, including `--english` and `--yts`, and rejected combinations |
 | `tests/test_config.py` | Domain refresh, last-known-good cache, SSL context, local settings, custom/missing/invalid endpoints (including English and YTS search), built-in update URL |
-| `tests/test_main.py` | `run()` wiring from `ProviderRequest` through `Media`, including the English and YTS flags, and the `--_yt-dlp` early dispatcher |
-| `tests/test_media.py` | Filename safety, embedded-player argv for media/magnet/stream links, `#watch` fragment preservation, header handling, external yt-dlp downloads |
-| `tests/test_player.py` | Player argv mapping, browser-only target detection (including a Linux desktop without WebKitGTK), `EIGA_NO_WEBVIEW` setup, player exit-code mapping, embedded version constant |
+| `tests/test_main.py` | `run()` wiring from `ProviderRequest` through `Media`, including the English/YTS flags, stream fallback passing, and the `--_yt-dlp` early dispatcher |
+| `tests/test_media.py` | Filename safety, embedded-player argv for media/magnet/stream links, `#watch` fragment preservation, canonicalized/deduplicated stream fallbacks, header handling, external yt-dlp downloads |
+| `tests/test_player.py` | Player argv mapping and `--fallback` contract, installed-player parsing of generated argv, browser-only target detection (including a Linux desktop without WebKitGTK), `EIGA_NO_WEBVIEW` setup, player exit-code mapping, embedded version constant |
 | `tests/test_providers.py` | Moviesda, isaidub and dubbed providers, movie/server selection, pagination, caching, HLS fallback, combined dubbed merge and source tags, English search and year filtering |
-| `tests/test_providers_yts.py` | YTSRS search cards, movie magnets, quality grouping and seed sorting, series packs/episodes branch, season strip (including `a:false`), plain picker labels, dedicated-player ranking, dead-VidSrc preflight, pack/ad-server choices, `[file]` Download/Watch choice, registry conflicts |
+| `tests/test_providers_yts.py` | YTSRS search cards, movie magnets, quality grouping and seed sorting, series packs/episodes branch, season strip (including `a:false`), plain picker labels, dedicated-player ranking, dead-VidSrc preflight, ordered embed fallbacks, pack/ad-server choices, `[file]` Download/Watch choice, registry conflicts |
 | `tests/test_scraper.py` | HTTPS/redirect checks, media detection, link discovery |
 | `tests/test_utils.py` | URL canonicalization and rejected URLs |
 
@@ -66,7 +66,7 @@ added to this repository; the automated tests remain mocked.
   asset, the installed player modules in the PYZ, platform TLS libraries, the
   GNUTLS chain and `WebKit2`/`Soup` typelibs when a native GTK backend is
   bundled, and that the Windows Python DLL is not UPX-compressed.
-- The embedded player is the pinned PyPI dependency `eiga-player==0.1.9`; no
+- The embedded player is the pinned PyPI dependency `eiga-player==0.2.1`; no
   player source is vendored here. `--player-version` reports the installed
   package version, and upstream player behavior is tested in the eiga-player
   repository, not duplicated here.

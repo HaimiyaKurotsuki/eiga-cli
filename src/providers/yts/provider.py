@@ -54,6 +54,9 @@ class StreamCandidate:
 class StreamLink(Link):
     """A stream choice; the type carries `kind`, so labels stay plain."""
 
+    # Ordered alternates handed to the player when this embed fails.
+    fallbacks: tuple[str, ...] = ()
+
 
 class YtsProvider(Provider):
     """Handles `--yts --search`, including series packs and episodes."""
@@ -109,7 +112,9 @@ class YtsProvider(Provider):
         kind = "stream" if isinstance(selected, StreamLink) else "media"
         if kind == "stream":
             console.print("[yellow]This opens a stream page in the player, not a torrent download.[/yellow]")
-        return ResolvedLink(selected.url, chosen.title, selected.referer or page.url, kind)
+        fallbacks = selected.fallbacks if kind == "stream" else ()
+        return ResolvedLink(selected.url, chosen.title, selected.referer or page.url,
+                            kind, fallbacks)
 
     @staticmethod
     def _srv_servers(text: str) -> list[dict]:
@@ -199,6 +204,12 @@ class YtsProvider(Provider):
         status = data.get("status_code") if isinstance(data, dict) else None
         return status is not None and str(status) != "200"
 
+    @staticmethod
+    def _stream_link(candidate: StreamCandidate, page_url: str,
+                     fallbacks: tuple[str, ...] = ()) -> StreamLink:
+        """One picker choice; extras ride along as player-level fallbacks."""
+        return StreamLink(candidate.name, candidate.url, page_url, fallbacks)
+
     @classmethod
     def _pack_releases(cls, soup, page_url: str) -> list[Release]:
         """Season/whole-show magnets, shown with the site's original names."""
@@ -223,7 +234,10 @@ class YtsProvider(Provider):
             if not await cls._vidsrc_dead(client, candidate, season, episode):
                 working.append(candidate)
         if working:
-            return [StreamLink(working[0].name, working[0].url, page_url)]
+            # Show one plain picker entry, but give the player the remaining
+            # ad-free embeds so a dead/in-page error can advance automatically.
+            extras = tuple(item.url for item in working[1:])
+            return [cls._stream_link(working[0], page_url, extras)]
 
         console.print("[yellow]No working ad-free stream was found.[/yellow]")
         ads = [candidate for candidate in candidates if candidate.ads]
@@ -242,8 +256,10 @@ class YtsProvider(Provider):
         if action == "packs" and packs:
             return packs
         if action == "ads":
-            links = [StreamLink(candidate.name, candidate.url, page_url)
-                     for candidate in ads]
+            links = [cls._stream_link(
+                candidate, page_url,
+                tuple(item.url for item in ads[index + 1:]))
+                for index, candidate in enumerate(ads)]
             return [await choose_link("Choose another server (may contain ads):", links)]
         raise ValueError("No playable stream was selected.")
 

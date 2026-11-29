@@ -49,6 +49,7 @@ class ResolvedLink:
     title: str
     referer: str = ""
     kind: str = "media"
+    fallbacks: tuple[str, ...] = ()
 
 
 async def choose_link(message: str, links: list[Link],
@@ -88,7 +89,8 @@ class Provider(ABC):
         chosen = await choose_link("Select a movie (type to filter):", movies,
                                    labels=[self.label(link) for link in movies])
         media = await self.resolve_link(client, chosen)
-        return ResolvedLink(media.url, chosen.title, media.referer)
+        return ResolvedLink(media.url, chosen.title, media.referer,
+                            fallbacks=getattr(media, "fallbacks", ()))
 
     @staticmethod
     def validate_search(query: str | None, year: str | None) -> str:

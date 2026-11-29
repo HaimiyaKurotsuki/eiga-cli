@@ -74,6 +74,21 @@ class MediaTests(unittest.TestCase):
         prompt.assert_not_called()
         run.assert_not_called()
 
+    def test_stream_fallbacks_are_canonical_deduplicated_and_forwarded(self):
+        url = "https://one.example/embed#watch"
+        fallbacks = ("https://two.example/embed/#watch", "https://one.example/embed",
+                     "https://two.example/embed/#watch", "https://three.example/embed")
+        with patch("src.player.player_main", return_value=0) as player:
+            media = Media(url, "Episode", kind="stream", fallbacks=fallbacks)
+            self.assertTrue(media.process(False))
+        self.assertEqual(("https://two.example/embed/#watch",
+                          "https://three.example/embed"), media.fallbacks)
+        argv = player.call_args.args[0]
+        self.assertEqual(["https://two.example/embed/#watch",
+                          "https://three.example/embed"],
+                         [argv[index + 1] for index, item in enumerate(argv)
+                          if item == "--fallback"])
+
     def test_ordinary_stream_link_drops_watch_fragment(self):
         url = "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24#watch"
         self.assertEqual(

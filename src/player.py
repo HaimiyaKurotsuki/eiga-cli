@@ -45,7 +45,8 @@ def browser_only_target() -> bool:
 
 
 def build_player_argv(url: str, title: str | None = None,
-                      headers: dict | None = None, kind: str = "media") -> list[str]:
+                      headers: dict | None = None, kind: str = "media",
+                      fallbacks: tuple[str, ...] = ()) -> list[str]:
     """Translate a resolved link into eiga-player arguments.
 
     Referer and Cookie get dedicated player flags; every other header is passed
@@ -72,15 +73,17 @@ def build_player_argv(url: str, title: str | None = None,
     if cookies:
         argv.extend(["--cookies", cookies])
     argv.extend(["--kind", kind])
+    for fallback in fallbacks:
+        argv.extend(["--fallback", fallback])
     return argv
 
 
 def play(url: str, title: str | None = None, headers: dict | None = None,
-         kind: str = "media") -> bool:
+         kind: str = "media", fallbacks: tuple[str, ...] = ()) -> bool:
     """Run the embedded player and map its exit status to eiga-cli's boolean."""
     if browser_only_target():
         os.environ["EIGA_NO_WEBVIEW"] = "1"
-    argv = build_player_argv(url, title, headers, kind)
+    argv = build_player_argv(url, title, headers, kind, fallbacks)
     try:
         status = player_main(argv)
     except Exception as exc:  # defensive: a broken handoff must not crash the CLI

@@ -84,7 +84,7 @@ in `src/media.py` and `src/player.py`.
 | `src/media.py` | Safe filenames, external download tools, playback delegation to the embedded player |
 | `src/player.py` | `src/` path bootstrap, `eiga-player` argv mapping, browser-only targets, exit-code mapping |
 | `src/version.py` | `EMBEDDED_PLAYER_VERSION` reported by `--player-version` |
-| `eiga-player` (PyPI, pinned `==0.1.9`) | Installed player package providing playback backends and the `hls.min.js` asset |
+| `eiga-player` (PyPI, pinned `==0.2.1`) | Installed player package providing playback backends and the `hls.min.js` asset |
 | `src/scraper.py` | Bounded HTTPS fetch, HTML parsing, link/choice discovery, `Link`/`Page` |
 | `src/utils.py` | URL canonicalization and text filters |
 | `src/providers/base.py` | Shared provider contract and shared resolution flow |
@@ -97,9 +97,11 @@ in `src/media.py` and `src/player.py`.
 
 `src/player.py` imports the installed `eiga_player` package directly (its browser
 proxy resolves the HLS asset via `files("eiga_player")`). It builds the player argv as
-`[url, --title, --headers…, --referer, --cookies, --kind]`; `Referer` and `Cookie`
-get dedicated flags, other headers use repeatable `--header`, and CR/LF-bearing
-values are dropped.
+`[url, --title, --headers…, --referer, --cookies, --kind, --fallback…]`;
+`Referer` and `Cookie` get dedicated flags, other headers use repeatable
+`--header`, and CR/LF-bearing values are dropped. Providers can attach ordered
+alternates to a `ResolvedLink`; `Media` canonicalizes them and the player tries
+them only after a detectable stream-page failure.
 
 `play()` sets `EIGA_NO_WEBVIEW=1` on Termux, aarch64 and any Linux host where
 the player reports no usable GTK/WebKit2/Soup backend before calling

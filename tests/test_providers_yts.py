@@ -108,6 +108,15 @@ MOVIE_WATCH_ONLY_HTML = f"""
 <div x-data="{{ {MOVIE_SERVER_JS} }}"></div>
 """
 
+MOVIE_FALLBACK_HTML = f"""
+<section id="torrents"></section>
+<div x-data="{{ srvMixin(JSON.parse('{alpine_json_literal([
+    {"n": "VidSrc", "st": "ok", "ads": False,
+     "t": "https://embed.vidsrc.to/embed/movie/1458300"},
+    MOVIE_SERVERS[1],
+])}')) }}"></div>
+"""
+
 EPISODE_WATCH_ONLY_HTML = f"""
 <div x-data="{{ cs: 1, ce: 1, {SERVER_JS} }}"></div>
 <section id="torrents"></section>
@@ -223,6 +232,27 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("stream", resolved.kind)
         self.assertNotIn("en.ytsrs.bz", resolved.url)
         select.assert_not_called()
+
+    async def test_extra_ad_free_embeds_become_player_fallbacks(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": "200"})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            return httpx.Response(200, text=MOVIE_FALLBACK_HTML)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([1, 0])), \
+                 patch("src.providers.yts.provider.inquirer.select") as select:
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="brand new day", year="2026"))
+        self.assertEqual("stream", resolved.kind)
+        self.assertEqual(
+            "https://embed.vidsrc.si/embed/movie/1458300?autoplay=1&ds_lang=en",
+            resolved.url)
+        self.assertEqual(("https://embed.vidsrc.to/embed/movie/1458300",),
+                         resolved.fallbacks)
+        select.assert_not_called()  # alternates stay out of the picker
 
     async def test_release_picker_groups_by_quality_and_puts_most_seeded_first(self):
         def handler(request: httpx.Request) -> httpx.Response:

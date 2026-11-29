@@ -22,20 +22,32 @@ class Media:
 
     def __init__(self, url: str, title: str | None = None,
                  download_dir: str = "~/Downloads/", headers: dict | None = None,
-                 kind: str = "media"):
-        canonical = canonical_url(url) or url
+                 kind: str = "media", fallbacks: tuple[str, ...] = ()):
         self.is_stream_link = kind == "stream"
-        if self.is_stream_link:
-            # Site players use fragments such as #watch to auto-start; keep them.
-            fragment = urlsplit(url).fragment
-            if fragment and re.fullmatch(r"[\w-]+", fragment):
-                canonical = f"{canonical}#{fragment}"
-        self.url = canonical
+        self.url = self._final_url(url)
+        primary_base = canonical_url(url) or url
+        alternates: list[str] = []
+        for item in fallbacks:
+            if (canonical_url(item) or item) == primary_base:
+                continue  # never retry the same URL we just tried
+            final = self._final_url(item)
+            if final not in alternates:
+                alternates.append(final)
+        self.fallbacks = tuple(alternates)
         self.title = title or "Movie"
         self.download_dir = Path(download_dir).expanduser()
         self.headers = headers or {}
         self.filename = self._generate_filename()
         self.output_path = self._available_path(self.download_dir / self.filename)
+
+    def _final_url(self, value: str) -> str:
+        canonical = canonical_url(value) or value
+        if self.is_stream_link:
+            # Site players use fragments such as #watch to auto-start; keep them.
+            fragment = urlsplit(value).fragment
+            if fragment and re.fullmatch(r"[\w-]+", fragment):
+                canonical = f"{canonical}#{fragment}"
+        return canonical
 
     @property
     def is_magnet(self) -> bool:
@@ -78,7 +90,8 @@ class Media:
 
     def _play(self, kind: str) -> bool:
         """Hand the final link to the embedded player (VLC → mpv → window → browser)."""
-        return player_bridge.play(self.url, self.title, self.headers, kind)
+        return player_bridge.play(self.url, self.title, self.headers, kind,
+                                  self.fallbacks)
 
     def download(self) -> bool:
         if self.is_magnet:

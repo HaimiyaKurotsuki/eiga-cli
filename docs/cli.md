@@ -105,7 +105,10 @@ There is no companion player executable. `Media` hands the final URL to
 `--kind media|stream|magnet`. Stream URLs keep their fragment (YTS passes a
 dedicated embed URL, not a `#watch` page);
 Referer/Cookie are passed as dedicated player flags and other headers as
-`--header`. On Termux, aarch64 and Linux hosts without a usable
+`--header`. Ordered alternates from the provider become repeatable `--fallback`
+URLs; the player tries them only after a detectable failure, and the last
+candidate still gets the system-browser handoff.
+On Termux, aarch64 and Linux hosts without a usable
 GTK/WebKit2/Soup backend the bridge sets `EIGA_NO_WEBVIEW=1`, so the player skips
 the native webview and uses its browser fallback without pywebview import
 tracebacks. The binary also

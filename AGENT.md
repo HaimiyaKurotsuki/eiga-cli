@@ -21,7 +21,9 @@ Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`),
 - Update `README.md`, `docs/`, task notes and test counts when behavior changes.
 
 ## Player
-- `eiga-player` is a pinned PyPI dependency (`==0.1.9`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version.
+- `eiga-player` is a pinned PyPI dependency (`==0.2.1`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts
+repeatable `--fallback URL` values; stream providers pass ordered alternates so a
+dead embed can advance before the browser handoff.
 - `src/player.py` owns the argv mapping and exit-code mapping; `src/media.py` delegates playback to it. Downloads still use external `yt-dlp`/`ffmpeg`/browser.
 - `--_yt-dlp` must be dispatched in `main.py` before argparse; `--player-version` reports the embedded player, not the CLI.
 - One PyInstaller build from `eiga-cli.spec`; no companion player binary. `EIGA_PLAYER_WEBVIEW=0` builds browser-only targets (Termux/aarch64).

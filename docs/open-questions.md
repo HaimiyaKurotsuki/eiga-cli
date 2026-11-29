@@ -82,6 +82,14 @@ this point.
     them without a tool prompt. `--yts --play` is therefore accepted rather
     than rejected.
 26. The embedded player is consumed from PyPI as pinned dependency
-    `eiga-player==0.1.9`, not from a vendored source copy. `--player-version`
+    `eiga-player==0.2.1`, not from a vendored source copy. `--player-version`
     reports the installed package version automatically; upgrading the player
     means bumping the pin and refreshing `uv.lock`.
+27. Stream failover is a player contract: the provider passes ordered ad-free
+    embeds as repeatable `--fallback URL` values, all candidates inherit the
+    primary request's title/referer/headers/cookies, and the player advances only
+    on a detectable failure (`MEDIA_NOT_FOUND`, backend error). A normal close is
+    success and the system-browser handoff is reserved for the last candidate.
+    The Spider-Man WebKit internal error is external to YTS scraping: upstream
+    metadata is valid, so the documented fallback is `EIGA_NO_WEBVIEW=1` to open
+    the same embed in the system browser.

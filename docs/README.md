@@ -13,7 +13,7 @@ from `task-manager/tasks/003-add-english-movies.md` (marked DONE), and the
 `task-manager/tasks/004-add-yts-provider.md` (marked DONE), and the embedded
 `eiga-player` merge from `task-manager/tasks/005-add-player.md` and
 `task-manager/tasks/006-merge-player-single-binary.md` (both marked DONE).
-The player is now consumed as pinned PyPI dependency `eiga-player==0.1.9`
+The player is now consumed as pinned PyPI dependency `eiga-player==0.2.1`
 (`task-manager/tasks/007-refactoring-eiga-player.md`); no player source is vendored.
 `pyproject.toml` declares version `0.6.6`.
 

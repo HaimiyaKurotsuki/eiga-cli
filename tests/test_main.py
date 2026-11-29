@@ -34,6 +34,24 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("Leo", media_class.call_args.args[1])
         self.assertEqual("https://site.example/page", media_class.call_args.args[3]["Referer"])
 
+    async def test_run_passes_stream_fallbacks_to_media_layer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config(Path(directory) / "missing", Path(directory) / "cache")
+            with patch("sys.argv", ["eiga-cli", "--yts", "-s", "jjk"]):
+                args = ArgParse().parse()
+            provider = AsyncMock()
+            provider.resolve.return_value = ResolvedLink(
+                "https://one.example/embed", "Episode", "https://site.example/page",
+                "stream", ("https://two.example/embed",))
+            with patch("main.get_provider", return_value=provider), \
+                 patch("main.Media") as media_class:
+                media_class.return_value.process.return_value = True
+                from main import run
+                self.assertEqual(0, await run(args, config))
+        self.assertEqual("stream", media_class.call_args.kwargs["kind"])
+        self.assertEqual(("https://two.example/embed",),
+                         media_class.call_args.kwargs["fallbacks"])
+
     async def test_run_passes_english_flag_to_provider_and_request(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config(Path(directory) / "missing", Path(directory) / "cache")

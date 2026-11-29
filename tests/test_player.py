@@ -37,6 +37,37 @@ class PlayerBridgeTests(unittest.TestCase):
                           "--kind", "media"],
                          build_player_argv("https://cdn.example/f.mp4"))
 
+    def test_argv_passes_fallback_candidates_in_order(self):
+        argv = build_player_argv(
+            "https://one.example/embed", "Episode", kind="stream",
+            fallbacks=("https://two.example/embed", "https://three.example/embed"))
+        self.assertEqual([
+            "https://one.example/embed", "--title", "Episode",
+            "--kind", "stream",
+            "--fallback", "https://two.example/embed",
+            "--fallback", "https://three.example/embed",
+        ], argv)
+
+    def test_installed_player_accepts_generated_fallback_argv(self):
+        from eiga_player.cli import build_request
+
+        argv = build_player_argv(
+            "https://one.example/embed", "Episode", kind="stream",
+            fallbacks=("https://two.example/embed",))
+        request = build_request(argv)
+        self.assertEqual("https://one.example/embed", request.url)
+        self.assertEqual(("https://two.example/embed",), request.fallbacks)
+        self.assertEqual("stream", request.kind)
+
+    def test_play_forwards_fallback_candidates(self):
+        with patch.dict(os.environ, {}, clear=True), \
+             patch("src.player.player_webview_available", return_value=True), \
+             patch("src.player.player_main", return_value=0) as player:
+            self.assertTrue(play("https://one.example/embed", "Episode",
+                                 kind="stream",
+                                 fallbacks=("https://two.example/embed",)))
+        self.assertIn("--fallback", player.call_args.args[0])
+
     def test_browser_only_target_detects_aarch64_and_termux(self):
         with patch("src.player.platform.system", return_value="Linux"), \
              patch("src.player.platform.machine", return_value="aarch64"), \

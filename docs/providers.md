@@ -11,7 +11,8 @@ Source of truth: `src/providers/base.py`, `src/providers/moviesda/provider.py`,
 
 - `ProviderRequest(query=None, year=None, latest=False, english=False, yts=False)`
   — the same input shape for all providers; isaidub reads `english`, YTS reads `yts`.
-- `ResolvedLink(url, title, referer="", kind="media")` — the final media URL plus
+- `ResolvedLink(url, title, referer="", kind="media", fallbacks=())` — the final
+  media URL plus
   the metadata `main.py` needs. `kind="stream"` means an embed/watch page
   (used by YTSRS watch-only episodes), not a direct media file; it becomes
   `--kind stream` for the embedded player.
@@ -174,11 +175,15 @@ the generic HTTPS-only resolver:
   it opened the catalogue site with ads instead of a player. The actual HLS URLs
   are behind short-lived, IP-bound tokens inside the embeds, so no reliable
   direct media URL can be extracted by the CLI.
+  Any remaining ad-free embeds ride along as `ResolvedLink.fallbacks`; they stay
+  out of the picker and become repeatable `--fallback` arguments for the player.
 - The final `ResolvedLink` carries the raw `magnet:` URL and the detail page as
   referer. `Media` maps magnets to `--kind magnet` and hands them to the OS
   torrent handler via the embedded player, skipping `yt-dlp`/`ffmpeg`/`vlc`;
   `kind="stream"` becomes `--kind stream` and loads the page in the embedded
-  player (or its browser fallback).
+  player (or its browser fallback). Repeatable `--fallback` URLs let the player
+  detect an in-page `MEDIA_NOT_FOUND` error and advance to the next candidate;
+  magnets and YouTube links keep their single-URL behavior.
 
 ## Site markup status
 

@@ -42,7 +42,7 @@ Run on the machine that will execute the binary. Replace `<target>` with one of
 - [ ] `dist/` contains one executable (`eiga-cli` or `eiga-cli.exe`) and no
       companion `eiga-player` binary.
 - [ ] `<binary> --help` exits 0 and lists `--player-version` but no `--mode`.
-- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.1.9`).
+- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.2.1`).
 - [ ] `<binary> --_yt-dlp --version` prints the bundled yt-dlp version and does
       **not** show an eiga-cli argparse error.
 - [ ] Archive guard passes:
@@ -159,6 +159,11 @@ EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
       never the whole YTS page with ads and no `#watch` handoff.
 - [ ] Dead preferred embed (VidSrc metadata 404) → pack magnets or an explicit
       "other servers (may contain ads)" choice, not a "Media not found" dead end.
+- [ ] An embed that opens but reports `MEDIA_NOT_FOUND` → the player advances to
+      the next ad-free candidate; no extra picker and no catalogue page.
+- [ ] Spider-Man WebKit internal error → upstream metadata is valid, so this is a
+      webview/upstream issue; `EIGA_NO_WEBVIEW=1` opens the same embed in the
+      system browser as the documented fallback.
 - [ ] No `yt-dlp`/`ffmpeg` command is run for magnets or stream pages.
 
 ## 6. Failure and interruption checks

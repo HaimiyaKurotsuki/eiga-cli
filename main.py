@@ -34,7 +34,7 @@ async def run(args: ArgParse, config: Config) -> int:
         if cookie:
             headers["Cookie"] = cookie
     media = Media(resolved.url, resolved.title, config.download_path, headers,
-                  kind=resolved.kind)
+                  kind=resolved.kind, fallbacks=resolved.fallbacks)
     return 0 if media.process(args.download) else 1
 
 

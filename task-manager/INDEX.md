@@ -10,3 +10,4 @@
 | DONE | 2026-11-29 | Merge eiga-player into eiga-cli as one binary | [006-merge-player-single-binary.md](tasks/006-merge-player-single-binary.md) |
 | DONE | 2026-11-29 | Refactor eiga-player access to PyPI package | [007-refactoring-eiga-player.md](tasks/007-refactoring-eiga-player.md) |
 | DONE | 2026-11-29 | Fix YTS stream and player failures | [008-fix-yts-stream-player-failures.md](tasks/008-fix-yts-stream-player-failures.md) |
+| DONE | 2026-11-29 | Pass ordered stream fallbacks to eiga-player | [009-player-stream-fallback-and-webkit.md](tasks/009-player-stream-fallback-and-webkit.md) |
