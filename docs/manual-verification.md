@@ -146,13 +146,13 @@ EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
 
 ## 5. YTS-specific handoff
 
-- [ ] Movie `[file]` release → choosing Download opens the OS torrent handler
-      with the raw `magnet:` link, not a browser page.
+- [ ] Movie release → choosing Download opens the OS torrent handler with the
+      raw `magnet:` link, not a browser page.
 - [ ] Series pack → same magnet handoff.
-- [ ] `[file]` episode → choosing Watch opens the embedded player (or browser
+- [ ] Episode with a file → choosing Watch opens the embedded player (or browser
       fallback), not a torrent download.
-- [ ] `[watch only]` episode → goes straight to the embedded player/browser
-      without a download prompt.
+- [ ] Watch-only episode → goes straight to the embedded player/browser without
+      a download prompt.
 - [ ] Episodes, servers and packs appear under their plain titles with no added
       bracketed tags.
 - [ ] Unavailable (`a:false`) or streamless episode → pack magnets offered,

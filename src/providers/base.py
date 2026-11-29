@@ -39,6 +39,8 @@ class ProviderRequest:
     latest: bool = False
     english: bool = False
     yts: bool = False
+    # Download is the CLI default; play mode opts into the stream choice.
+    download: bool = True
 
 
 @dataclass(frozen=True)

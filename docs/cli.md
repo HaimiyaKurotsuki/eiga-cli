@@ -24,21 +24,25 @@ Source of truth: `src/argparser.py`, `main.py`, `README.md`,
 ## `--yts` interactive flow
 
 1. Pick a movie or series from search results.
-2. If the movie has both a torrent and a playable embed, pick **Magnet stream**
-   or **Web stream**; watch-only movies open the player directly.
+2. Download is the default (also selected with `--download`/`-d`): a movie with
+   magnets goes straight to the release picker, with no stream question. With
+   `--play`/`-p`, a movie that also has a playable embed asks **Magnet stream**
+   or **Web stream**.
 3. For a series, pick **Season / whole-show packs** or **Individual episodes**.
-4. For an episode with a standalone file, pick **Magnet stream** or **Web
-   stream**. `[watch only]` episodes skip this prompt and go straight to the
-   embedded player; unavailable (`a:false`) and streamless episodes offer the
-   pack magnets. Web stream uses the dedicated embed player from the page's
-   server list (with a best-effort dead-server check), falling back to packs or
-   an explicit ad-backed server choice; Magnet stream hands the site's raw
-   `magnet:` link to the OS torrent handler.
+4. An episode with a standalone file behaves the same: download mode takes the
+   magnet; play mode offers **Magnet stream** or **Web stream**. Titles with no
+   download are labelled `[watch only]` and open Web stream directly when picked;
+   episodes with no stream available offer the series packs.
+   Web stream uses the best dedicated embed from the page's server list (with a
+   best-effort dead-server check), falling back to packs or an explicit
+   ad-backed server choice; Magnet stream hands the raw `magnet:` link to the OS
+   torrent handler.
 5. If several torrent files exist, pick a quality group (with counts) and then a
    release, sorted by seed count.
 
-Picker choices show the site's original titles without added bracketed tags;
-the stream choice and quality groups are handled by the prompts above.
+Picker entries otherwise show the site's original titles without bracketed tags;
+only `[watch only]` is added when there is no download. Quality groups and the
+stream choice are handled by the prompts above.
 
 ## Validation in `ArgParse.parse()`
 

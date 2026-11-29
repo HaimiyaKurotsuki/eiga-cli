@@ -100,15 +100,18 @@ class YtsProvider(Provider):
         text = str(page.soup)
 
         if self._alpine_json(text, "seasons") is not None:
-            releases = await self._series_releases(client, page, text)
+            releases = await self._series_releases(client, page, text,
+                                                   request.download)
         else:
             releases = self._torrent_links(page.soup, "#torrents", page.url)
             if not releases:
+                # Watch-only movie: no magnet to download, so play directly.
+                console.print("[yellow]\\[watch only] No download available; opening Web stream.[/yellow]")
                 releases = await self._stream_fallback(client, page.soup, page.url)
-            elif (self._player_candidates(text, page.url)
+            elif (not request.download
+                  and self._player_candidates(text, page.url)
                   and await self._choose_stream() == "web"):
-                # A movie with both a file and a dedicated embed offers the same
-                # choice as a series episode with a standalone file.
+                # Only play mode offers both paths; download mode takes the magnet.
                 try:
                     releases = await self._stream_fallback(client, page.soup, page.url)
                 except ValueError as exc:
@@ -307,7 +310,7 @@ class YtsProvider(Provider):
         return await choose_link("Choose a release:", releases)
 
     async def _series_releases(self, client: httpx.AsyncClient, page,
-                               text: str) -> list[Link]:
+                               text: str, download: bool = True) -> list[Link]:
         packs = self._pack_releases(page.soup, page.url)
         mode = await inquirer.select(
             message="This is a series. What do you want?",
@@ -343,6 +346,8 @@ class YtsProvider(Provider):
                 has_file = bool(item.get("f"))
                 available = bool(item.get("a", True))
                 label = f"S{int(number):02d}E{int(episode_no):02d} · {title}"
+                if not has_file and available:
+                    label += " [watch only]"
                 episodes.append(Episode(label, item.get("u", ""), page.url,
                                         has_file, available))
         if not episodes:
@@ -365,7 +370,7 @@ class YtsProvider(Provider):
         season = int(cs.group(1)) if cs else None
         episode_no = int(ce.group(1)) if ce else None
 
-        if (getattr(chosen, "has_file", False)
+        if (getattr(chosen, "has_file", False) and not download
                 and await self._choose_stream() == "web"):
             return await self._stream_fallback(
                 client, episode_page.soup, episode_page.url, packs=packs,
@@ -373,6 +378,7 @@ class YtsProvider(Provider):
 
         releases = self._torrent_links(episode_page.soup, "#torrents", episode_page.url)
         if not releases:
+            console.print("[yellow]\\[watch only] No download available; opening Web stream.[/yellow]")
             return await self._stream_fallback(
                 client, episode_page.soup, episode_page.url, packs=packs,
                 season=season, episode=episode_no)

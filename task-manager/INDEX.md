@@ -9,6 +9,7 @@
 | DONE | 2026-11-28 | Add dedicated player | [005-add-player.md](tasks/005-add-player.md) |
 | DONE | 2026-11-29 | Merge eiga-player into eiga-cli as one binary | [006-merge-player-single-binary.md](tasks/006-merge-player-single-binary.md) |
 | DONE | 2026-11-29 | Refactor eiga-player access to PyPI package | [007-refactoring-eiga-player.md](tasks/007-refactoring-eiga-player.md) |
-| DONE | 2026-11-29 | Fix YTS stream and player failures | [008-fix-yts-stream-player-failures.md](tasks/008-fix-yts-stream-player-failures.md) |
-| DONE | 2026-11-29 | Pass ordered stream fallbacks to eiga-player | [009-player-stream-fallback-and-webkit.md](tasks/009-player-stream-fallback-and-webkit.md) |
+| DONE | 2026-11-29 | Fix YTSRS Stream/Player Failures | [008-fix-yts-stream-player-failures.md](tasks/008-fix-yts-stream-player-failures.md) |
+| DONE | 2026-11-29 | Add Player Stream Fallback and WebKit Triage | [009-player-stream-fallback-and-webkit.md](tasks/009-player-stream-fallback-and-webkit.md) |
 | DONE | 2026-11-29 | Offer Watch option for YTSRS movies | [010-movie-watch-option.md](tasks/010-movie-watch-option.md) |
+| DONE | 2026-11-29 | Honor download intent and label watch-only YTSRS titles | [011-download-intent-and-watch-only.md](tasks/011-download-intent-and-watch-only.md) |

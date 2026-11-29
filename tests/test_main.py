@@ -52,6 +52,23 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(("https://two.example/embed",),
                          media_class.call_args.kwargs["fallbacks"])
 
+    async def test_run_passes_play_intent_to_provider_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config(Path(directory) / "missing", Path(directory) / "cache")
+            with patch("sys.argv", ["eiga-cli", "--yts", "-s", "jjk", "--play"]):
+                args = ArgParse().parse()
+            provider = AsyncMock()
+            provider.resolve.return_value = ResolvedLink(
+                "https://site.example/embed", "Episode", "https://site.example/page")
+            with patch("main.get_provider", return_value=provider), \
+                 patch("main.Media") as media_class:
+                media_class.return_value.process.return_value = True
+                from main import run
+                self.assertEqual(0, await run(args, config))
+        client, request = provider.resolve.await_args.args
+        self.assertFalse(request.download)
+        media_class.return_value.process.assert_called_once_with(False)
+
     async def test_run_passes_english_flag_to_provider_and_request(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config(Path(directory) / "missing", Path(directory) / "cache")

@@ -9,10 +9,10 @@ Source of truth: `src/providers/base.py`, `src/providers/moviesda/provider.py`,
 
 `src/providers/base.py` defines:
 
-- `ProviderRequest(query=None, year=None, latest=False, english=False, yts=False)`
-  — the same input shape for all providers; isaidub reads `english`, YTS reads `yts`.
-- `ResolvedLink(url, title, referer="", kind="media", fallbacks=())` — the final
-  media URL plus
+- `ProviderRequest(query=None, year=None, latest=False, english=False, yts=False,
+  download=True)` — the same input shape for all providers; isaidub reads
+  `english`, YTS reads `yts` and `download` (play mode passes `download=False`).
+- `ResolvedLink(url, title, referer="", kind="media")` — the final media URL plus
   the metadata `main.py` needs. `kind="stream"` means an embed/watch page
   (used by YTSRS watch-only episodes), not a direct media file; it becomes
   `--kind stream` for the embedded player.
@@ -153,30 +153,36 @@ the generic HTTPS-only resolver:
   `All qualities (45)`); only the chosen group is listed, sorted by seeds
   descending. With a single quality, or a single watch-only stream, the quality
   step is skipped.
-- A movie page with both magnets and a standalone embed from `srvMixin` first
-  offers **Magnet stream** or **Web stream**, mirroring the choice for a series
-  episode with a standalone file. Magnet stream goes to the existing
-  quality/release picker with no stream preflight. Web stream calls
-  `_stream_fallback()` for that movie page; if no stream survives, the magnets
-  are offered with a warning. Movies with only magnets, or only a stream, keep
-  their direct path.
+- A movie page with both magnets and a standalone embed from `srvMixin` offers
+  **Magnet stream** or **Web stream** only when `download=False` (play mode),
+  mirroring a series episode with a standalone file. Magnet stream goes straight
+  to the existing quality/release picker with no stream preflight; download mode
+  does the same without asking. Web stream calls `_stream_fallback()` for that
+  movie page, so the same dead-server check, ordered ad-free fallbacks and
+  pack/ad opt-in apply; if no stream survives, the magnets are offered with a
+  warning. A movie with no magnets is announced as `[watch only]` and opens Web
+  stream directly.
 - Series detail pages have no `#torrents`. A two-stage prompt first offers
   "Season / whole-show packs" (`#episodes div.fold[id]` qboxes) or "Individual
   episodes". Episodes come from the embedded `sid`/`seasons`/`eps` Alpine data
   and `/ajax/series/<sid>/season/<n>/strip` (`a` marks availability, `f` marks
   standalone files). An episode page's `#torrents` contains its standalone
-  magnets. An episode with a file asks **Magnet stream** or **Web stream**;
-  choosing Web stream uses the same dedicated player path as a watch-only
-  episode. An episode marked `a:false` goes straight to the pack magnets without
-  fetching its page; episodes with no standalone file are watch-only. Picker
-  entries keep the site's plain titles. When a file
-  episode has no magnets (or the episode is watch-only), `_stream_fallback()`
-  ranks the page's `srvMixin(JSON.parse('…'))` server list: ad-free servers first,
-  `st:"ok"` next, `VidSrc VIP` preferred, with the site-host `lightserv/tv/...`
-  handover page, `test:true` servers and unresolved URL templates excluded. The
-  best candidate is returned as `kind="stream"`, shown under the server's own
-  name (e.g.
+  magnets. An episode with a file asks **Magnet stream** or **Web stream** only
+  in play mode; download mode takes the magnet without asking. Choosing Web
+  stream uses the same dedicated player path as a watch-only episode. An episode
+  marked `a:false` goes straight to the pack magnets without fetching its page.
+  Episodes without a standalone file are labelled `[watch only]` in the picker
+  and go straight to Web stream; other picker entries keep the site's plain
+  titles.
+  When a file episode has no magnets (or the episode is watch-only),
+  `_stream_fallback()` ranks the page's `srvMixin(JSON.parse('…'))` server list:
+  ad-free servers first, `st:"ok"` next, `VidSrc VIP` preferred, with the
+  site-host `lightserv/tv/...` handover page, `test:true` servers and unresolved
+  URL templates excluded. The best candidate is returned as `kind="stream"`,
+  shown under the server's own name (e.g.
   `https://embed.vidsrc.si/embed/tv/<tmdb>/<season>/<episode>?autoplay=1&ds_lang=en`).
+  Any remaining ad-free embeds ride along as `ResolvedLink.fallbacks`; they stay
+  out of the picker and become repeatable `--fallback` arguments for the player.
   For VidSrc-family embeds a best-effort metadata preflight rejects a known-dead
   item (`status_code != 200` from `data.vidsrc.sh/api.php`); network/format errors
   are inconclusive and never block playback. If no ad-free player survives, the
@@ -185,8 +191,6 @@ the generic HTTPS-only resolver:
   it opened the catalogue site with ads instead of a player. The actual HLS URLs
   are behind short-lived, IP-bound tokens inside the embeds, so no reliable
   direct media URL can be extracted by the CLI.
-  Any remaining ad-free embeds ride along as `ResolvedLink.fallbacks`; they stay
-  out of the picker and become repeatable `--fallback` arguments for the player.
 - The final `ResolvedLink` carries the raw `magnet:` URL and the detail page as
   referer. `Media` maps magnets to `--kind magnet` and hands them to the OS
   torrent handler via the embedded player, skipping `yt-dlp`/`ffmpeg`/`vlc`;

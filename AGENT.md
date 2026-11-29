@@ -13,7 +13,7 @@ Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`),
 - `validate_domains()` requires exactly `moviesda`, `isaidub`, `yts`; never hardcode source paths (use `endpoints`).
 - `--yts` requires `--search`; no `--latest`; `--year` is appended only if the title lacks it.
 - YTS output is the site's raw `magnet:` link (never `.torrent`); group releases by quality with counts, sort by seeds.
-- Series picker is two-stage: packs vs individual episodes. Movies with both a torrent and a playable embed, and episodes with a file, ask Magnet stream/Web stream; watch-only movies/episodes go straight to the player; `a:false` episodes offer packs. Picker choices use plain titles with no bracketed tags.
+- Series picker is two-stage: packs vs individual episodes. Download is the default: movies with magnets and file episodes go straight to the magnet; only `--play` offers Magnet stream/Web stream when both exist. Titles with no download are tagged `[watch only]` and open Web stream directly; `a:false` episodes offer packs. Other picker choices use plain titles with no bracketed tags. `ProviderRequest.download` carries the intent from `main.run()`.
 - Watch fallback ranks `srvMixin` embeds (ad-free first, `VidSrc VIP` preferred), preflights VidSrc metadata, then offers packs or explicit ad-backed servers. Never return `lightserv/...`, a `#watch` page, or the whole catalogue. HLS is token/IP-bound; no stable direct media URL.
 - `kind="stream"` becomes `--kind stream` for the embedded player; magnets become `--kind magnet` and go to the OS torrent handler. Both bypass `yt-dlp`/`ffmpeg`/`vlc`. YTS stream links are dedicated embeds; the media layer still preserves fragments generically.
 - Never cache magnets in `CatalogueCache` (`secure_url()` rejects non-HTTPS).
@@ -21,9 +21,7 @@ Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`),
 - Update `README.md`, `docs/`, task notes and test counts when behavior changes.
 
 ## Player
-- `eiga-player` is a pinned PyPI dependency (`==0.2.1`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts
-repeatable `--fallback URL` values; stream providers pass ordered alternates so a
-dead embed can advance before the browser handoff.
+- `eiga-player` is a pinned PyPI dependency (`==0.2.1`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts repeatable `--fallback URL` values; stream providers pass ordered alternates so a dead embed can advance before the browser handoff.
 - `src/player.py` owns the argv mapping and exit-code mapping; `src/media.py` delegates playback to it. Downloads still use external `yt-dlp`/`ffmpeg`/browser.
 - `--_yt-dlp` must be dispatched in `main.py` before argparse; `--player-version` reports the embedded player, not the CLI.
 - One PyInstaller build from `eiga-cli.spec`; no companion player binary. `EIGA_PLAYER_WEBVIEW=0` builds browser-only targets (Termux/aarch64).
