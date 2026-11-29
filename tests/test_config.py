@@ -16,14 +16,17 @@ class ConfigTests(unittest.TestCase):
             local = root / "local.json"
             cache = root / "cache.json"
             local.write_text(json.dumps({
-                "domains": {"moviesda": "https://old.example", "isaidub": "https://old-dub.example"},
+                "domains": {"moviesda": "https://old.example", "isaidub": "https://old-dub.example",
+                            "yts": "https://old-yts.example"},
                 "download_path": "~/Movies",
             }))
-            remote = {"domains": {"moviesda": "https://new.example", "isaidub": "https://new-dub.example/"}}
+            remote = {"domains": {"moviesda": "https://new.example", "isaidub": "https://new-dub.example/",
+                                  "yts": "https://new-yts.example"}}
             config = Config(local, cache, lambda _: json.dumps(remote).encode())
             self.assertTrue(config.fetch_config())
             self.assertEqual("https://new.example/home.html", config.moviesda_home_endpoint)
             self.assertEqual("https://new-dub.example", config.isaidub)
+            self.assertEqual("https://new-yts.example", config.yts)
             self.assertEqual("~/Movies", config.download_path)
             offline = Config(local, cache, lambda _: (_ for _ in ()).throw(OSError("offline")))
             self.assertEqual("https://new.example", offline.moviesda)
@@ -35,7 +38,8 @@ class ConfigTests(unittest.TestCase):
             root = Path(directory)
             cache = root / "cache.json"
             cache.write_text(json.dumps({"domains": {
-                "moviesda": "https://good.example", "isaidub": "https://good-dub.example"}}))
+                "moviesda": "https://good.example", "isaidub": "https://good-dub.example",
+                "yts": "https://good-yts.example"}}))
             config = Config(root / "missing.json", cache,
                             lambda _: b'{"domains":{"moviesda":"http://bad.example"}}')
             self.assertFalse(config.fetch_config())
@@ -78,6 +82,7 @@ class ConfigTests(unittest.TestCase):
                 "isaidub_by_letter_dubbed": "/dubbed/letter/{first}",
                 "isaidub_by_year_dubbed": "/dubbed/{year}/",
                 "isaidub_english_movies": "/english/all/",
+                "yts_search": "/find?q={query}",
             }}))
             config = Config(local, root / "cache.json")
         self.assertEqual("https://moviesda.ski/start.html", config.moviesda_home_endpoint)
@@ -87,6 +92,8 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual("/dubbed/letter/a", config.endpoint("isaidub_by_letter_dubbed", first="a"))
         self.assertEqual("/dubbed-all/", config.dubbed_movies_path)
         self.assertEqual("/english/all/", config.isaidub_english_movies_path)
+        self.assertEqual("/find?q=avatar+2009",
+                         config.endpoint("yts_search", query="avatar+2009"))
         self.assertEqual("https://isaiidub.com/english/all/",
                          config.isaidub_english_movies_endpoint)
 
@@ -98,6 +105,7 @@ class ConfigTests(unittest.TestCase):
                 "moviesda_atoz": "not-a-path",
                 "dubbed_movies": 42,
                 "isaidub_english_movies": "not-a-path",
+                "yts_search": 42,
             }}))
             config = Config(local, root / "cache.json")
         self.assertEqual("/tamil-atoz-movies/", config.moviesda_atoz_path)
@@ -109,6 +117,7 @@ class ConfigTests(unittest.TestCase):
                          config.isaidub_english_movies_path)
         self.assertEqual("https://isaiidub.com/movie/hollywood-movies-in-english/",
                          config.isaidub_english_movies_endpoint)
+        self.assertEqual("/search?q={query}", config.yts_search_path)
 
     def test_builtin_remote_url_is_used_even_if_local_config_url_differs(self):
         with tempfile.TemporaryDirectory() as directory:

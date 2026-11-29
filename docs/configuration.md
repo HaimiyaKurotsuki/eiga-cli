@@ -9,6 +9,7 @@ Source of truth: `src/config.py`, `src/cache.py`, `config/config.json`,
 | --- | --- |
 | `domains.moviesda` | `https://moviesda.ski` |
 | `domains.isaidub` | `https://isaiidub.com` |
+| `domains.yts` | `https://en.ytsrs.bz` |
 | `download_path` | `~/Downloads/` |
 | `endpoints.moviesda_home` | `/home.html` |
 | `endpoints.moviesda_atoz` | `/tamil-atoz-movies/` |
@@ -19,6 +20,7 @@ Source of truth: `src/config.py`, `src/cache.py`, `config/config.json`,
 | `endpoints.isaidub_by_letter_dubbed` | `/tamil-atoz-dubbed-movies/{first}` |
 | `endpoints.isaidub_by_year_dubbed` | `/tamil-{year}-dubbed-movies/` |
 | `endpoints.isaidub_english_movies` | `/movie/hollywood-movies-in-english/` |
+| `endpoints.yts_search` | `/search?q={query}` |
 | `headers` | `{"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"}` |
 | `junk_titles` | `[]` |
 
@@ -34,9 +36,12 @@ Source of truth: `src/config.py`, `src/cache.py`, `config/config.json`,
   no-query callers; the CLI itself requires `-s` with `--dubbed`.
   `isaidub_english_movies` is the English catalogue used by `--english`; it
   has no `{year}` template because that catalogue is not year-based.
+  `yts_search` is the YTSRS search path; `{query}` is filled with a `+`-encoded
+  title (and optional year) by `YtsProvider`, then prefixed with `domains.yts`.
 - `headers`: the owner does not know why this field was introduced (it came from
   AI-generated configuration). It is kept because the code uses it: it is passed
-  to the `httpx` client and to `Media`/VLC/yt-dlp/ffmpeg handoff.
+  to the `httpx` client and to the `Media`/embedded-player/`yt-dlp`/`ffmpeg`
+  handoff.
 - `junk_titles`: manually collected unnecessary texts that should not appear in
   movie lists. `src/utils.py::is_valid()` filters titles matching these exactly.
 
@@ -67,7 +72,7 @@ local `config_url` is ignored.
    from step 2. Malformed cache files are logged and ignored.
 4. `_apply()` derives the public attributes.
 
-`_apply()` sets `moviesda`, `isaidub`, endpoint path attributes for every
+`_apply()` sets `moviesda`, `isaidub`, `yts`, endpoint path attributes for every
 `endpoints` key, plus `moviesda_home_endpoint`,
 `moviesda_dubbed_movies_endpoint`, `isaidub_english_movies_endpoint`,
 `download_path`, `headers` and `junks`.
@@ -84,7 +89,13 @@ returned unchanged rather than raising.
 
 `validate_domain()` accepts only an HTTPS URL with a hostname containing `.`,
 no username/password, no query/fragment, path `""` or `/`, and no port other
-than 443. It returns `https://<hostname>`.
+than 443. It returns `https://<hostname>`. `validate_domains()` requires **all
+three** keys — `moviesda`, `isaidub`, `yts`; a missing key is a `ConfigError`.
+Older two-domain local or cached files are therefore rejected (the error is
+logged and defaults are used) until the file is updated. This also means the
+remote GitHub config must include `yts`; until it does, startup logs a refresh
+failure and `main.py` prints the "Remote config unavailable" warning while the
+local default domains remain in use.
 
 ## Remote refresh (`fetch_config()`)
 

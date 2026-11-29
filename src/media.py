@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import re
 import shutil
 import subprocess
 import webbrowser
@@ -16,14 +17,28 @@ console = Console()
 
 
 class Media:
+    """Turn a resolved link into a download or an embedded-player request."""
+
     def __init__(self, url: str, title: str | None = None,
-                 download_dir: str = "~/Downloads/", headers: dict | None = None):
-        self.url = canonical_url(url) or url
+                 download_dir: str = "~/Downloads/", headers: dict | None = None,
+                 kind: str = "media"):
+        canonical = canonical_url(url) or url
+        self.is_stream_link = kind == "stream"
+        if self.is_stream_link:
+            # Site players use fragments such as #watch to auto-start; keep them.
+            fragment = urlsplit(url).fragment
+            if fragment and re.fullmatch(r"[\w-]+", fragment):
+                canonical = f"{canonical}#{fragment}"
+        self.url = canonical
         self.title = title or "Movie"
         self.download_dir = Path(download_dir).expanduser()
         self.headers = headers or {}
         self.filename = self._generate_filename()
         self.output_path = self._available_path(self.download_dir / self.filename)
+
+    @property
+    def is_magnet(self) -> bool:
+        return urlsplit(self.url).scheme == "magnet"
 
     @staticmethod
     def _safe_name(value: str) -> str:

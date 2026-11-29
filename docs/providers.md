@@ -2,16 +2,19 @@
 
 Source of truth: `src/providers/base.py`, `src/providers/moviesda/provider.py`,
 `src/providers/isaidub/provider.py`, `src/providers/dubbed/provider.py`,
-`src/providers/__init__.py`, `tests/test_providers.py`.
+`src/providers/yts/provider.py`, `src/providers/__init__.py`,
+`tests/test_providers.py`, `tests/test_providers_yts.py`.
 
 ## Contract
 
 `src/providers/base.py` defines:
 
-- `ProviderRequest(query=None, year=None, latest=False, english=False)` — the
-  same input shape for all providers; only isaidub reads `english`.
-- `ResolvedLink(url, title, referer="")` — the final media URL plus the metadata
-  `main.py` needs for the filename and headers.
+- `ProviderRequest(query=None, year=None, latest=False, english=False, yts=False)`
+  — the same input shape for all providers; isaidub reads `english`, YTS reads `yts`.
+- `ResolvedLink(url, title, referer="", kind="media")` — the final media URL plus
+  the metadata `main.py` needs. `kind="stream"` means an embed/watch page
+  (used by YTSRS watch-only episodes), not a direct media file; it becomes
+  `--kind stream` for the embedded player.
 - `Provider`, an abstract class whose only required method is
   `async list_movies(client, request) -> list[Link]`.
 - `Provider.resolve(client, request)`, implemented once in the base class: list
@@ -25,11 +28,12 @@ Source of truth: `src/providers/base.py`, `src/providers/moviesda/provider.py`,
 - `Provider.label(link)` defaults to `link.title`; `DubbedProvider` overrides it
   to prefix `[Moviesda]` or `[Isaidub]`.
 
-`get_provider(config, *, dubbed=False, english=False)` in
-`src/providers/__init__.py` returns `IsaidubProvider(config)` when `english` is
-true, `DubbedProvider(config)` when `dubbed` is true, otherwise
-`MoviesdaProvider(config)`. Passing both `dubbed` and `english` raises
-`ValueError`; the CLI rejects that combination first. `DubbedProvider` owns a
+`get_provider(config, *, dubbed=False, english=False, yts=False)` in
+`src/providers/__init__.py` returns `YtsProvider(config)` when `yts` is true,
+`IsaidubProvider(config)` when `english` is true, `DubbedProvider(config)` when
+`dubbed` is true, otherwise `MoviesdaProvider(config)`. Combining `yts` with
+`dubbed`/`english`, or combining `dubbed` with `english`, raises `ValueError`;
+the CLI rejects those combinations first. `DubbedProvider` owns a
 `MoviesdaProvider` and an `IsaidubProvider` and delegates the two catalogue
 queries to them.
 
@@ -53,8 +57,10 @@ queries to them.
   backup servers when all choices look like servers/mirrors. `ScrapeError` from
   a server falls back to a backup if one exists.
 
-All three providers use the same `ProviderRequest`; they differ in catalogue
-paths and in whether `latest` is supported. All catalogue paths now come from
+The four providers use the same `ProviderRequest`; they differ in catalogue
+paths and in whether `latest` is supported. `YtsProvider` overrides `resolve()`
+instead of `resolve_link()`, because its final links are raw `magnet:` URLs that
+`Scraper.links()`/`secure_url()` deliberately reject. All catalogue paths now come from
 `config/config.json` via `Config.endpoint()`; the defaults are listed in
 [configuration.md](configuration.md). No source path is hardcoded in a provider.
 
@@ -128,6 +134,51 @@ etc.). The flag now has to cover both.
   results from the other source are still returned. Other exceptions are
   re-raised. `self.warnings` collects the warning text for tests.
 
+## YTS (`--yts -s MOVIE`)
+
+`YtsProvider` in `src/providers/yts/provider.py` covers movies and TV series from
+`https://en.ytsrs.bz/`. It overrides `resolve()` so magnets never pass through
+the generic HTTPS-only resolver:
+
+- `list_movies()` searches `config.endpoint("yts_search", query=quote_plus(...))`
+  and parses `div.card.group > a.block[title]`; both `data-kind=movies` and
+  `series` are accepted. `--year` is appended unless the query already ends in
+  that year. Search links are cached under the exact search URL.
+- Movie detail pages: `#torrents section.qbox li[data-src] a.magnet-link[href]`.
+  Quality comes from the `qbox-*` class; labels include the cleaned `p.rname`,
+  `span.rsize` and seed count. Each row is a `Release(Link)` carrying its quality
+  and numeric seed count. Before the final fuzzy picker, `_choose_release()`
+  groups rows by quality and shows counts (e.g. `2160p (6)`, `1080p (26)`,
+  `All qualities (45)`); only the chosen group is listed, sorted by seeds
+  descending. With a single quality, or a single watch-only stream, the quality
+  step is skipped.
+- Series detail pages have no `#torrents`. A two-stage prompt first offers
+  "Season / whole-show packs" (`#episodes div.fold[id]` qboxes) or "Individual
+  episodes". Episodes come from the embedded `sid`/`seasons`/`eps` Alpine data
+  and `/ajax/series/<sid>/season/<n>/strip` (`f` marks standalone files). An
+  episode page's `#torrents` contains its standalone magnets. An episode marked
+  `[file]` asks **Download (magnet)** or **Watch in browser**; choosing Watch uses
+  the same dedicated player path as `[watch only]` and skips the magnet prompt.
+  When a file episode has no magnets (or the episode is `[watch only]`),
+  a **dedicated embed player URL** from the page's
+  `srvMixin(JSON.parse('…'))` list is returned as `kind="stream"`, clearly
+  labelled browser-only. The first clean, ad-free, working player is preferred
+  (`VidSrc VIP` on the live site, e.g.
+  `https://embed.vidsrc.si/embed/tv/<tmdb>/<season>/<episode>?autoplay=1&ds_lang=en`).
+  This opens only the player page, not the whole YTS catalogue page.
+  The raw `lightserv/tv/...` URL is **not** returned: it is an iframe handover
+  page that only works inside the site's player (opened standalone it says
+  "Pick another server above."). The actual HLS URLs are behind short-lived,
+  IP-bound tokens inside the embed players, so no reliable direct media URL can
+  be extracted by the CLI. If no usable server list is present, the last resort
+  is the episode page URL plus `#watch`; `Media` preserves that fragment for
+  `kind="stream"` links even though normal URLs are canonicalized.
+- The final `ResolvedLink` carries the raw `magnet:` URL and the detail page as
+  referer. `Media` maps magnets to `--kind magnet` and hands them to the OS
+  torrent handler via the embedded player, skipping `yt-dlp`/`ffmpeg`/`vlc`;
+  `kind="stream"` becomes `--kind stream` and loads the page in the embedded
+  player (or its browser fallback).
+
 ## Site markup status
 
 The project owner confirms that the sources still use the paths and selectors
@@ -152,7 +203,8 @@ subclass implementing `list_movies()`, and one branch in `get_provider()` to
 select it. `DubbedProvider` is a special case: it is a `Provider` that composes
 two other providers instead of scraping a site itself. This is an observation
 of how moviesda, isaidub and dubbed are wired, not a published extension API;
-no other source is implemented in this tree.
+`YtsProvider` is the fourth source and is the only one that overrides `resolve()`
+and emits raw magnets.
 
 ## Language flags
 

@@ -23,6 +23,7 @@ class ArgParseTests(unittest.TestCase):
         self.assertFalse(args.dubbed)
         self.assertFalse(args.english)
         self.assertFalse(args.latest)
+        self.assertFalse(args.yts)
         self.assertTrue(args.download)
 
     def test_english_search_and_play(self):
@@ -45,6 +46,24 @@ class ArgParseTests(unittest.TestCase):
         self.assertTrue(latest.latest)
         self.assertIsNone(latest.query)
         self.assertFalse(latest.dubbed)
+
+    def test_yts_search(self):
+        args = self.parse("--yts", "-s", "spider", "man", "2026", "-y", "2026")
+        self.assertEqual("spider man 2026", args.query)
+        self.assertEqual("2026", args.year)
+        self.assertTrue(args.yts)
+        self.assertFalse(args.tamil)
+        self.assertFalse(args.english)
+        self.assertFalse(args.latest)
+        self.assertTrue(args.download)
+
+    def test_yts_requires_search_and_rejects_conflicting_flags(self):
+        self.assertRejected("--yts")
+        self.assertRejected("--yts", "--latest")
+        self.assertRejected("--yts", "-y", "2026")
+        self.assertRejected("--yts", "--tamil", "-s", "jjk")
+        self.assertRejected("--yts", "--english", "-s", "jjk")
+        self.assertRejected("--yts", "--dubbed", "-s", "jjk")
 
     def test_legacy_commands_and_missing_provider_are_rejected(self):
         self.assertRejected("list-latest")

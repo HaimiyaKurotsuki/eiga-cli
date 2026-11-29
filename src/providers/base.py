@@ -38,6 +38,7 @@ class ProviderRequest:
     year: str | None = None
     latest: bool = False
     english: bool = False
+    yts: bool = False
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ class ResolvedLink:
     url: str
     title: str
     referer: str = ""
+    kind: str = "media"
 
 
 async def choose_link(message: str, links: list[Link],

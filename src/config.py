@@ -17,7 +17,8 @@ from src.logger import Logger
 
 REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/HaimiyaKurotsuki/eiga-cli/refs/heads/main/config/config.json"
 DEFAULT_CONFIG = {
-    "domains": {"moviesda": "https://moviesda.ski", "isaidub": "https://isaiidub.com"},
+    "domains": {"moviesda": "https://moviesda.ski", "isaidub": "https://isaiidub.com",
+                "yts": "https://en.ytsrs.bz"},
     "download_path": "~/Downloads/",
     "endpoints": {
         "moviesda_home": "/home.html",
@@ -29,6 +30,7 @@ DEFAULT_CONFIG = {
         "isaidub_by_letter_dubbed": "/tamil-atoz-dubbed-movies/{first}",
         "isaidub_by_year_dubbed": "/tamil-{year}-dubbed-movies/",
         "isaidub_english_movies": "/movie/hollywood-movies-in-english/",
+        "yts_search": "/search?q={query}",
     },
     "headers": {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"},
     "junk_titles": [],
@@ -71,7 +73,8 @@ def validate_domains(data: object) -> dict[str, str]:
     if not isinstance(data, dict):
         raise ConfigError("Config must contain a domains object")
     try:
-        return {name: validate_domain(data[name]) for name in ("moviesda", "isaidub")}
+        return {name: validate_domain(data[name])
+                for name in ("moviesda", "isaidub", "yts")}
     except KeyError as exc:
         raise ConfigError(f"Missing source domain: {exc.args[0]}") from exc
 
@@ -137,6 +140,7 @@ class Config:
         self.domains = validate_domains(config["domains"])
         self.moviesda = self.domains["moviesda"]
         self.isaidub = self.domains["isaidub"]
+        self.yts = self.domains["yts"]
         defaults = DEFAULT_CONFIG["endpoints"]
         endpoints = config.get("endpoints") if isinstance(config.get("endpoints"), dict) else {}
 
@@ -156,6 +160,7 @@ class Config:
         self.isaidub_by_letter_dubbed_path = path("isaidub_by_letter_dubbed")
         self.isaidub_by_year_dubbed_path = path("isaidub_by_year_dubbed")
         self.isaidub_english_movies_path = path("isaidub_english_movies")
+        self.yts_search_path = path("yts_search")
         self.moviesda_home_endpoint = self.moviesda + self.moviesda_home_path
         self.moviesda_dubbed_movies_endpoint = self.moviesda + self.dubbed_movies_path
         self.isaidub_english_movies_endpoint = self.isaidub + self.isaidub_english_movies_path

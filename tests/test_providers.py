@@ -12,6 +12,7 @@ from src.providers import (
     IsaidubProvider,
     MoviesdaProvider,
     ProviderRequest,
+    YtsProvider,
     choose_link,
     get_provider,
 )
@@ -244,8 +245,11 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             config = test_config(directory)
             self.assertIsInstance(get_provider(config, english=True), IsaidubProvider)
             self.assertIsInstance(get_provider(config), MoviesdaProvider)
+            self.assertIsInstance(get_provider(config, yts=True), YtsProvider)
             with self.assertRaisesRegex(ValueError, "cannot be combined"):
                 get_provider(config, english=True, dubbed=True)
+            with self.assertRaisesRegex(ValueError, "cannot be combined"):
+                get_provider(config, yts=True, english=True)
 
     async def test_moviesda_latest_uses_the_home_endpoint(self):
         calls = []

@@ -18,9 +18,10 @@ console = Console()
 
 
 async def run(args: ArgParse, config: Config) -> int:
-    provider = get_provider(config, dubbed=args.dubbed, english=args.english)
+    provider = get_provider(config, dubbed=args.dubbed, english=args.english,
+                            yts=args.yts)
     request = ProviderRequest(query=args.query, year=args.year, latest=args.latest,
-                              english=args.english)
+                              english=args.english, yts=args.yts)
     async with httpx.AsyncClient(follow_redirects=True, timeout=30,
                                  headers=config.headers) as client:
         resolved = await provider.resolve(client, request)
@@ -32,7 +33,8 @@ async def run(args: ArgParse, config: Config) -> int:
         cookie = cookie_request.get_header("Cookie")
         if cookie:
             headers["Cookie"] = cookie
-    media = Media(resolved.url, resolved.title, config.download_path, headers)
+    media = Media(resolved.url, resolved.title, config.download_path, headers,
+                  kind=resolved.kind)
     return 0 if media.process(args.download) else 1
 
 
