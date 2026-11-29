@@ -1,6 +1,6 @@
 # Agent notes
 
-Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`), isaidub (`--english`/`--dubbed`), YTSRS (`--yts`).
+Python 3.10–3.13 terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`), isaidub (`--english`/`--dubbed`), YTSRS (`--yts`). The upper bound exists because the pinned player's `libtorrent` has no 3.14 wheel.
 
 ## Layout
 - `src/providers/` — one package per provider; shared contract in `src/providers/base.py`.
@@ -16,14 +16,14 @@ Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`),
 - YTS output is the site's raw `magnet:` link (never `.torrent`); group releases by quality with counts, sort by seeds.
 - Series picker is two-stage: packs vs individual episodes. Download is the default: movies with magnets and file episodes go straight to the magnet; only `--play` offers Magnet stream/Web stream when both exist. Titles with no download are tagged `[watch only]` and open Web stream directly; `a:false` episodes offer packs. Other picker choices use plain titles with no bracketed tags. `ProviderRequest.download` carries the intent from `main.run()`.
 - Watch fallback ranks `srvMixin` embeds (ad-free first, `VidSrc VIP` preferred), preflights VidSrc metadata, then offers packs or explicit ad-backed servers. Never return `lightserv/...`, a `#watch` page, or the whole catalogue. HLS is token/IP-bound; no stable direct media URL.
-- `kind="stream"` becomes `--kind stream` for the embedded player; magnets become `--kind magnet` and go to the OS torrent handler. Both bypass `yt-dlp`/`ffmpeg`/`vlc`. YTS stream links are dedicated embeds; the media layer still preserves fragments generically.
+- `kind="stream"` becomes `--kind stream` for the embedded player; in play mode magnets become `--kind magnet` and are streamed locally by eiga-player's bundled libtorrent engine (OS torrent handler only as its fallback). Download mode never starts the player: magnets go straight to the OS torrent handler from `Media.download()`. Both bypass `yt-dlp`/`ffmpeg`/`vlc`. YTS stream links are dedicated embeds; the media layer still preserves fragments generically.
 - Never cache magnets in `CatalogueCache` (`secure_url()` rejects non-HTTPS).
 - Don't overwrite unrelated uncommitted files (e.g. `pyproject.toml`, `uv.lock`, `.vscode/`, `yes u are correct.md`).
 - Update `README.md`, `docs/`, task notes and test counts when behavior changes.
 
 ## Player
-- `eiga-player` is a pinned PyPI dependency (`==0.2.1`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts repeatable `--fallback URL` values; stream providers pass ordered alternates so a dead embed can advance before the browser handoff.
-- `src/player.py` owns the argv mapping and exit-code mapping; `src/media.py` delegates playback to it. Downloads still use external `yt-dlp`/`ffmpeg`/browser.
+- `eiga-player` is a pinned PyPI dependency (`==0.2.3`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts repeatable `--fallback URL` values; stream providers pass ordered alternates so a dead embed can advance before the browser handoff.
+- `src/player.py` owns the argv mapping and exit-code mapping; `src/media.py` delegates playback to it. Downloads still use external `yt-dlp`/`ffmpeg`/browser, and magnet downloads use the OS torrent handler directly without the player. The PyInstaller spec collects `libtorrent`; Termux builds skip it and fall back to the OS handler.
 - `--_yt-dlp` must be dispatched in `main.py` before argparse; `--player-version` reports the embedded player, not the CLI.
 - One PyInstaller build from `eiga-cli.spec`; no companion player binary. `EIGA_PLAYER_WEBVIEW=0` builds browser-only targets (Termux/aarch64).
 - On Linux, `webview_available()` decides whether a native GTK/WebKitGTK window can exist. `src/player.py` sets `EIGA_NO_WEBVIEW=1` when it cannot, avoiding pywebview import tracebacks.

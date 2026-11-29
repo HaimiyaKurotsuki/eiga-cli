@@ -42,7 +42,7 @@ Run on the machine that will execute the binary. Replace `<target>` with one of
 - [ ] `dist/` contains one executable (`eiga-cli` or `eiga-cli.exe`) and no
       companion `eiga-player` binary.
 - [ ] `<binary> --help` exits 0 and lists `--player-version` but no `--mode`.
-- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.2.1`).
+- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.2.3`).
 - [ ] `<binary> --_yt-dlp --version` prints the bundled yt-dlp version and does
       **not** show an eiga-cli argparse error.
 - [ ] Archive guard passes:
@@ -147,10 +147,14 @@ EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
 ## 5. YTS-specific handoff
 
 - [ ] Movie release → choosing Download opens the OS torrent handler with the
-      raw `magnet:` link, not a browser page.
+      raw `magnet:` link, not a browser page, and never starts `eiga-player`.
 - [ ] Series pack → same magnet handoff.
-- [ ] Episode with a file → choosing Watch opens the embedded player (or browser
-      fallback), not a torrent download.
+- [ ] Movie or file episode in `--play` mode → choosing **Magnet stream** starts
+      local torrent playback inside the embedded player (VLC/mpv/window), not
+      the OS torrent handler. The OS handler appears only if local streaming
+      fails.
+- [ ] Episode with a file → choosing **Web stream** opens the embedded player
+      (or browser fallback), not a torrent download.
 - [ ] Watch-only episode → goes straight to the embedded player/browser without
       a download prompt.
 - [ ] Episodes, servers and packs appear under their plain titles with no added

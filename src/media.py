@@ -1,4 +1,9 @@
-"""Safe filenames, downloads and embedded eiga-player handoff for playback."""
+"""Safe filenames, downloads and embedded eiga-player handoff for playback.
+
+Playback always goes through the embedded player. Downloads stay outside it:
+media files use yt-dlp/ffmpeg/browser, and magnets are handed straight to the
+OS torrent handler instead of starting the player.
+"""
 
 import base64
 import binascii
@@ -89,13 +94,30 @@ class Media:
                 if "\r" not in key + value and "\n" not in key + value]
 
     def _play(self, kind: str) -> bool:
-        """Hand the final link to the embedded player (VLC → mpv → window → browser)."""
+        """Hand the final link to the embedded player, which routes by kind."""
         return player_bridge.play(self.url, self.title, self.headers, kind,
                                   self.fallbacks)
 
+    def _open_torrent(self) -> bool:
+        """Hand a magnet to the OS torrent handler; the player is not involved.
+
+        The embedded player is a streaming/playback tool. Download intent means
+        the torrent client should own the link, so eiga-player must not start.
+        """
+        try:
+            opened = webbrowser.open(self.url)
+        except (OSError, webbrowser.Error):
+            opened = False
+        if opened:
+            console.print("[green]Opened the magnet in your default torrent app.[/green]")
+            return True
+        console.print("[red]No torrent handler opened. Copy this magnet link:[/red]")
+        console.print(self.url, markup=False, soft_wrap=True)
+        return False
+
     def download(self) -> bool:
         if self.is_magnet:
-            return self._play("magnet")
+            return self._open_torrent()
         options = [("yt-dlp", "yt-dlp"), ("ffmpeg", "ffmpeg"), ("Browser", None)]
         console.print("[cyan]Download with: 1) yt-dlp  2) ffmpeg  3) Browser[/cyan]")
         selection = console.input("Choose 1–3: ").strip()
@@ -138,5 +160,8 @@ class Media:
         if self.is_stream_link:
             return self._play("stream")
         if self.is_magnet:
-            return self._play("magnet")
+            # Play mode streams the magnet locally through eiga-player's bundled
+            # torrent engine. Download mode leaves the player out of it and lets
+            # the OS torrent handler own the link.
+            return self.download() if should_download else self._play("magnet")
         return self.download() if should_download else self.stream()

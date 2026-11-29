@@ -37,9 +37,12 @@ jar when one matches the final URL. It constructs
 kind=resolved.kind)` and returns `0` or `1` from `media.process(args.download)`.
 `Media` delegates playback to `src/player.py`, which calls the embedded
 `eiga_player.cli.main()` in-process. `kind="stream"` (set by `YtsProvider` for
-watch-only episodes) becomes `--kind stream`; magnets become `--kind magnet`
-and are handed to the OS torrent handler by the player, never to
-VLC/mpv/yt-dlp/ffmpeg. Downloads of ordinary media files still use the external
+watch-only episodes) becomes `--kind stream`. In play mode magnets become
+`--kind magnet` and the player streams them locally through its bundled
+`libtorrent` engine (falling back to the OS torrent handler only if local
+streaming fails), never to VLC/mpv/yt-dlp/ffmpeg. In download mode the player is
+not started at all: `Media.download()` hands the magnet straight to the OS
+torrent handler. Downloads of ordinary media files still use the external
 `yt-dlp`/`ffmpeg`/browser choice in `Media.download()`.
 
 ## Request flow
@@ -59,7 +62,7 @@ flowchart TD
     D5 --> F2[YTS search cards: movies + series]
     F2 --> G2[choose movie/series, then packs or episodes]
     G2 --> I2[ResolvedLink: raw magnet or stream URL, kind]
-    I2 --> J2[Media: embedded player - torrent handler or browser]
+    I2 --> J2[Media: play = player torrent stream; download = OS torrent handler]
     E --> F[Provider.list_movies: source-specific catalogue]
     F --> G[choose_link: movie selection]
     G --> H[resolve_link: release/quality/server hops]
@@ -82,10 +85,10 @@ in `src/media.py` and `src/player.py`.
 | `src/config.py` | Defaults, local/remote config loading, domain validation, path derivation |
 | `src/cache.py` | Short-lived catalogue and release-choice cache (best effort) |
 | `src/logger.py` | Timestamped append-only log of config/fetch failures |
-| `src/media.py` | Safe filenames, external download tools, playback delegation to the embedded player |
+| `src/media.py` | Safe filenames, external download tools, direct magnet-to-torrent-handler downloads, playback delegation to the embedded player |
 | `src/player.py` | `src/` path bootstrap, `eiga-player` argv mapping, browser-only targets, exit-code mapping |
 | `src/version.py` | `EMBEDDED_PLAYER_VERSION` reported by `--player-version` |
-| `eiga-player` (PyPI, pinned `==0.2.1`) | Installed player package providing playback backends and the `hls.min.js` asset |
+| `eiga-player` (PyPI, pinned `==0.2.3`) | Installed player package providing playback backends, local `libtorrent` magnet streaming and the `hls.min.js` asset |
 | `src/scraper.py` | Bounded HTTPS fetch, HTML parsing, link/choice discovery, `Link`/`Page` |
 | `src/utils.py` | URL canonicalization and text filters |
 | `src/providers/base.py` | Shared provider contract and shared resolution flow |
@@ -110,9 +113,12 @@ the player reports no usable GTK/WebKit2/Soup backend before calling
 tracebacks when a native window cannot exist. Player status `0` becomes success; `1`, `2` and `130`
 are reported and mapped to CLI failure. The player itself decides the playback
 chain: YouTube → mpv with the bundled yt-dlp shim; media → VLC → mpv → player
-window → browser; watch pages → player window → browser; magnets → OS torrent
-handler. The PyInstaller spec collects `hls.min.js` from the installed package
-and (where available) the WebKitGTK/WebView2 backend.
+window → browser; watch pages → player window → browser; magnets → local
+`libtorrent` stream → normal playback chain (OS torrent handler only as the
+player's last-resort fallback). The PyInstaller spec collects `hls.min.js` and
+the `libtorrent` extension from the installed packages, plus (where available)
+the WebKitGTK/WebView2 backend. Termux builds skip `libtorrent` and use the OS
+handler.
 
 ## Fetching and security rules in `src/scraper.py`
 

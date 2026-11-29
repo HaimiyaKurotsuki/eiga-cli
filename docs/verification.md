@@ -15,10 +15,11 @@ With `uv`, the same commands are prefixed with `uv run`, and `uv sync` sets up
 the environment. `uv run eiga-cli --help` checks the installed console script
 without network access.
 
-At the time these notes were written, the full suite reported 111 tests, all OK,
+At the time these notes were written, the full suite reported 113 tests, all OK,
 and `compileall` produced no output. A local one-file build was smoke-tested with
 `--help`, `--player-version` and `--_yt-dlp --version`; the archive contains
-`eiga_player/assets/hls.min.js` and the OpenSSL libraries.
+`eiga_player/assets/hls.min.js`, the `libtorrent` engine and the OpenSSL
+libraries.
 
 ## Test layout
 
@@ -27,7 +28,7 @@ and `compileall` produced no output. A local one-file build was smoke-tested wit
 | `tests/test_argparser.py` | Provider flag combinations, `--player-version`, including `--english` and `--yts`, and rejected combinations |
 | `tests/test_config.py` | Domain refresh, last-known-good cache, SSL context, local settings, custom/missing/invalid endpoints (including English and YTS search), built-in update URL |
 | `tests/test_main.py` | `run()` wiring from `ProviderRequest` through `Media`, including the English/YTS flags, play/download intent, stream fallback passing, and the `--_yt-dlp` early dispatcher |
-| `tests/test_media.py` | Filename safety, embedded-player argv for media/magnet/stream links, `#watch` fragment preservation, canonicalized/deduplicated stream fallbacks, header handling, external yt-dlp downloads |
+| `tests/test_media.py` | Filename safety, embedded-player argv for media/stream links, play-mode magnet streaming through the player, download-mode magnet handoff to the OS handler without the player, `#watch` fragment preservation, canonicalized/deduplicated stream fallbacks, header handling, external yt-dlp downloads |
 | `tests/test_player.py` | Player argv mapping and `--fallback` contract, installed-player parsing of generated argv, browser-only target detection (including a Linux desktop without WebKitGTK), `EIGA_NO_WEBVIEW` setup, player exit-code mapping, embedded version constant |
 | `tests/test_providers.py` | Moviesda, isaidub and dubbed providers, movie/server selection, pagination, caching, HLS fallback, combined dubbed merge and source tags, English search and year filtering |
 | `tests/test_providers_yts.py` | YTSRS search cards, movie magnets, quality grouping and seed sorting, series packs/episodes branch, season strip (including `a:false`), play-only Magnet/Web stream choice, `[watch only]` labels, plain picker labels, dedicated-player ranking, dead-VidSrc preflight, ordered embed fallbacks, pack/ad-server choices, registry conflicts |
@@ -44,7 +45,8 @@ added to this repository; the automated tests remain mocked.
 
 ## Packaging
 
-- `pyproject.toml` requires Python `>=3.10`, declares the runtime dependencies,
+- `pyproject.toml` requires Python `>=3.10,<3.14` (the pinned player's
+  `libtorrent` has no 3.14 wheel), declares the runtime dependencies,
   uses setuptools with `py-modules = ["main"]` and package discovery `src*`,
   and registers the `eiga-cli` console script.
 - `install.sh`, `install.ps1` and `PKGBUILD` build the one-file binary from
@@ -63,13 +65,15 @@ added to this repository; the automated tests remain mocked.
   `EIGA_PLAYER_WEBVIEW=0` produces the browser-only variant used on Termux and
   aarch64; the spec also auto-detects when native dependencies are missing.
 - `scripts/install_build_deps.py` installs the pinned dependencies for the
-  browser-only CI targets from `pyproject.toml`, skipping `PyGObject` and then
-  installing `eiga-player` with `--no-deps`.
+  browser-only CI targets from `pyproject.toml`, skipping `PyGObject`, installing
+  `eiga-player` with `--no-deps`, then installing its `libtorrent` requirement on
+  targets with a compatible wheel (all except Termux).
 - `scripts/check_bundle.py` is the offline archive guard: it checks the HLS
-  asset, the installed player modules in the PYZ, platform TLS libraries, the
-  GNUTLS chain and `WebKit2`/`Soup` typelibs when a native GTK backend is
-  bundled, and that the Windows Python DLL is not UPX-compressed.
-- The embedded player is the pinned PyPI dependency `eiga-player==0.2.1`; no
+  asset, the installed player and torrent modules in the PYZ, the bundled
+  `libtorrent` engine (except Termux), platform TLS libraries, the GNUTLS chain
+  and `WebKit2`/`Soup` typelibs when a native GTK backend is bundled, and that
+  the Windows Python DLL is not UPX-compressed.
+- The embedded player is the pinned PyPI dependency `eiga-player==0.2.3`; no
   player source is vendored here. `--player-version` reports the installed
   package version, and upstream player behavior is tested in the eiga-player
   repository, not duplicated here.
@@ -84,13 +88,16 @@ added to this repository; the automated tests remain mocked.
   and creates or verifies a tag.
 - The `build` job produces four one-file binaries: `linux-x86_64`,
   `linux-aarch64`, `windows-x86_64` and `termux-aarch64`. Linux builds run in
-  manylinux_2_28 shared CPython images; the Termux build compiles the
-  PyInstaller bootloader with Termux clang and runs on a native aarch64 runner
-  (no QEMU emulation, which made it ~14x slower). All four build from
-  `eiga-cli.spec` and rename `dist/eiga-cli` to the versioned artifact name.
+  manylinux_2_28 shared CPython images (CPython 3.13, because `libtorrent` has
+  no 3.14 wheel); the Termux build compiles the PyInstaller bootloader with
+  Termux clang and runs on a native aarch64 runner (no QEMU emulation, which
+  made it ~14x slower). All four build from `eiga-cli.spec` and rename
+  `dist/eiga-cli` to the versioned artifact name.
 - Linux and Termux use `scripts/install_build_deps.py` to install the runtime
   requirements and the pinned `eiga-player` without resolving its Linux-only
   `PyGObject` dependency, which needs cairo/WebKit headers those images lack.
+  The helper then installs the player's `libtorrent` requirement where a wheel
+  exists; Termux skips it and uses the OS torrent handler.
   Native player dependencies are then attempted for `linux-x86_64` (cairo/GTK/
   WebKitGTK headers plus `player-webview`); when unavailable, the spec falls
   back to the browser-only player automatically. `linux-aarch64` and
@@ -99,9 +106,9 @@ added to this repository; the automated tests remain mocked.
 - Every artifact is checked inside the environment that built it (so Termux
   and Windows binaries are never executed on a mismatched host): `--help`,
   `--player-version`, `--_yt-dlp --version`, and `scripts/check_bundle.py`.
-  The latter checks `hls.min.js`, the installed player modules,
-  `libssl`/`libcrypto`, the GNUTLS chain when a native GTK backend is bundled,
-  and an uncompressed Python DLL on Windows.
+  The latter checks `hls.min.js`, the installed player and torrent modules,
+  `libtorrent` (except Termux), `libssl`/`libcrypto`, the GNUTLS chain when a
+  native GTK backend is bundled, and an uncompressed Python DLL on Windows.
 - The `release` job publishes a GitHub release with the four artifacts.
 - The workflow comments describe the `RELEASE_TOKEN` secret for cases where
   `GITHUB_TOKEN` lacks workflow scope. The project owner reports that the

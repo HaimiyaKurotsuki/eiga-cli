@@ -47,20 +47,40 @@ class MediaTests(unittest.TestCase):
             "--kind": "media",
         }, options(argv))
 
-    def test_magnet_download_and_play_are_handed_to_the_player_as_magnets(self):
+    def test_magnet_play_streams_through_the_embedded_player(self):
         magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
         media = Media(magnet, "Example")
         self.assertTrue(media.is_magnet)
         with patch("src.player.player_main", return_value=0) as player, \
+             patch("src.media.webbrowser.open") as browser, \
              patch("src.media.subprocess.run") as run:
-            self.assertTrue(media.download())
-            self.assertTrue(media.stream())
-        self.assertEqual(2, player.call_count)
-        for call in player.call_args_list:
-            argv = call.args[0]
-            self.assertEqual(magnet, argv[0])
-            self.assertEqual("magnet", options(argv)["--kind"])
+            self.assertTrue(media.process(False))
+        player.assert_called_once()
+        browser.assert_not_called()
+        argv = player.call_args.args[0]
+        self.assertEqual(magnet, argv[0])
+        self.assertEqual("magnet", options(argv)["--kind"])
         run.assert_not_called()
+
+    def test_magnet_download_goes_to_the_os_torrent_handler_without_the_player(self):
+        magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
+        media = Media(magnet, "Example")
+        with patch("src.player.player_main") as player, \
+             patch("src.media.webbrowser.open", return_value=True) as browser, \
+             patch("src.media.subprocess.run") as run:
+            self.assertTrue(media.process(True))
+        player.assert_not_called()
+        browser.assert_called_once_with(magnet)
+        run.assert_not_called()
+
+    def test_magnet_download_reports_a_missing_torrent_handler(self):
+        magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
+        with patch("src.player.player_main") as player, \
+             patch("src.media.webbrowser.open", return_value=False), \
+             patch("src.media.console.print") as printed:
+            self.assertFalse(Media(magnet, "Example").download())
+        player.assert_not_called()
+        self.assertIn(magnet, [call.args[0] for call in printed.call_args_list])
 
     def test_stream_link_uses_stream_kind_without_tool_prompt(self):
         url = "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24#watch"

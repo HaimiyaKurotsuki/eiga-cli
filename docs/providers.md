@@ -156,8 +156,10 @@ the generic HTTPS-only resolver:
 - A movie page with both magnets and a standalone embed from `srvMixin` offers
   **Magnet stream** or **Web stream** only when `download=False` (play mode),
   mirroring a series episode with a standalone file. Magnet stream goes straight
-  to the existing quality/release picker with no stream preflight; download mode
-  does the same without asking. Web stream calls `_stream_fallback()` for that
+  to the existing quality/release picker with no stream preflight, and the media
+  layer streams that magnet locally in the embedded player; download mode returns
+  the same magnet without asking and hands it to the OS torrent handler instead
+  of starting the player. Web stream calls `_stream_fallback()` for that
   movie page, so the same dead-server check, ordered ad-free fallbacks and
   pack/ad opt-in apply; if no stream survives, the magnets are offered with a
   warning. A movie with no magnets is announced as `[watch only]` and opens Web
@@ -192,10 +194,13 @@ the generic HTTPS-only resolver:
   are behind short-lived, IP-bound tokens inside the embeds, so no reliable
   direct media URL can be extracted by the CLI.
 - The final `ResolvedLink` carries the raw `magnet:` URL and the detail page as
-  referer. `Media` maps magnets to `--kind magnet` and hands them to the OS
-  torrent handler via the embedded player, skipping `yt-dlp`/`ffmpeg`/`vlc`;
-  `kind="stream"` becomes `--kind stream` and loads the page in the embedded
-  player (or its browser fallback). Repeatable `--fallback` URLs let the player
+  referer. In play mode `Media` maps magnets to `--kind magnet` and the embedded
+  player streams them locally through its bundled `libtorrent` engine (the OS
+  torrent handler is only its failure fallback), skipping
+  `yt-dlp`/`ffmpeg`/`vlc`. In download mode `Media` bypasses the player entirely
+  and opens the magnet in the OS torrent handler. `kind="stream"` becomes
+  `--kind stream` and loads the page in the embedded player (or its browser
+  fallback). Repeatable `--fallback` URLs let the player
   detect an in-page `MEDIA_NOT_FOUND` error and advance to the next candidate;
   magnets and YouTube links keep their single-URL behavior.
 

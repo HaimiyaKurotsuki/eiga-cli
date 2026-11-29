@@ -15,8 +15,8 @@ Source of truth: `src/argparser.py`, `main.py`, `README.md`,
 | `--tamil --latest` | Uses the moviesda home endpoint's latest-release cards |
 | `-s`, `--search MOVIE...` | Search words joined with spaces into one query |
 | `-y`, `--year YEAR` | Passed to the provider; requires `--search` |
-| `-p`, `--play` | Play via the embedded eiga-player (VLC → mpv → player window → browser); YTS magnets go to the torrent handler |
-| `-d`, `--download` | Download via `Media.download()` (default when neither is given) |
+| `-p`, `--play` | Play via the embedded eiga-player (VLC → mpv → player window → browser); YTS magnets are streamed locally by the player's bundled libtorrent engine |
+| `-d`, `--download` | Download via `Media.download()` (default when neither is given); magnet downloads go to the OS torrent handler without starting the player |
 
 `-p` and `-d` are in one `argparse` mutually exclusive group. The positional
 `list-latest` / `list-dubbed` commands no longer exist.
@@ -35,8 +35,9 @@ Source of truth: `src/argparser.py`, `main.py`, `README.md`,
    episodes with no stream available offer the series packs.
    Web stream uses the best dedicated embed from the page's server list (with a
    best-effort dead-server check), falling back to packs or an explicit
-   ad-backed server choice; Magnet stream hands the raw `magnet:` link to the OS
-   torrent handler.
+   ad-backed server choice; Magnet stream streams the raw `magnet:` link locally
+   inside the embedded player. Download mode never starts the player and hands the
+   magnet to the OS torrent handler instead.
 5. If several torrent files exist, pick a quality group (with counts) and then a
    release, sorted by seed count.
 
@@ -109,8 +110,10 @@ player arguments) and `130` (interrupt) → error/interrupt handling in `main()`
 
 There is no companion player executable. `Media` hands the final URL to
 `src/player.play()`, which calls `eiga_player.cli.main()` in-process with
-`--kind media|stream|magnet`. Stream URLs keep their fragment (YTS passes a
-dedicated embed URL, not a `#watch` page);
+`--kind media|stream|magnet`. Play-mode magnets use `--kind magnet`, which
+streams them locally through the player's bundled `libtorrent` engine; download
+mode never calls the player and uses the OS torrent handler directly. Stream URLs
+keep their fragment (YTS passes a dedicated embed URL, not a `#watch` page);
 Referer/Cookie are passed as dedicated player flags and other headers as
 `--header`. Ordered alternates from the provider become repeatable `--fallback`
 URLs; the player tries them only after a detectable failure, and the last
