@@ -8,6 +8,8 @@ url="https://github.com/HaimiyaKurotsuki/eiga-cli"
 license=('MIT')
 depends=('glibc')
 makedepends=('python' 'uv')
+optdepends=('python-gobject: native player window on Linux'
+            'webkit2gtk: native player window on Linux')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/HaimiyaKurotsuki/eiga-cli/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
@@ -20,8 +22,8 @@ build() {
     uv pip install .
     uv pip install pyinstaller
 
-    # Build the standalone binary
-    pyinstaller --onefile --name "$pkgname" main.py
+    # Build the one-file eiga-cli + eiga-player binary
+    pyinstaller --clean --noconfirm eiga-cli.spec
 }
 
 package() {

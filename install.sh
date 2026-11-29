@@ -15,10 +15,16 @@ if ! command -v uv &> /dev/null; then
     exit 1
 fi
 
-# Sync dependencies and build using PyInstaller via uv run
-uv sync
+# Sync dependencies and build using the merged eiga-cli + eiga-player spec.
+# Pass --with-webview on full Linux systems with WebKitGTK/PyGObject installed
+# to include the native player window; other targets use the browser fallback.
+if [[ "${1:-}" == "--with-webview" ]]; then
+    uv sync --extra player-webview
+else
+    uv sync
+fi
 echo "Running PyInstaller..."
-uv run pyinstaller --onefile --name eiga-cli main.py
+uv run pyinstaller --clean --noconfirm eiga-cli.spec
 
 # Define install directory
 INSTALL_DIR="$HOME/.local/bin"

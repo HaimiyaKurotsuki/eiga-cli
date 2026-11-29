@@ -279,14 +279,32 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/work" -w /work \
             -e BASE_NAME="$BASE_NAME" \
+            -e TARGET="${{ matrix.target }}" \
             "${{ matrix.image }}" bash -c '
               set -euxo pipefail
               PY=/opt/shared-cpython-3.14/bin/python3.14
               if [ ! -x "$PY" ]; then PY=/opt/shared-cpython-3.13/bin/python3.13; fi
               "$PY" -m pip install --upgrade pip setuptools wheel
               "$PY" -m pip install . "pyinstaller>=6.21.0"
-              "$PY" -m PyInstaller --clean --noconfirm --onefile --name "$BASE_NAME" main.py
+              if [ "$TARGET" = "linux-x86_64" ]; then
+                # Best effort: a full WebKitGTK stack is not in every manylinux
+                # image. If it cannot be installed the spec omits the native
+                # backend and keeps the browser fallback.
+                yum install -y webkit2gtk4.1-devel gtk3-devel gobject-introspection-devel \
+                  || yum install -y webkit2gtk4.0-devel gtk3-devel gobject-introspection-devel \
+                  || true
+                "$PY" -m pip install ".[player-webview]" || true
+              else
+                # aarch64 has no reliable WebKitGTK/PyGObject stack.
+                export EIGA_PLAYER_WEBVIEW=0
+              fi
+              "$PY" -m PyInstaller --clean --noconfirm eiga-cli.spec
+              mv dist/eiga-cli "dist/$BASE_NAME"
               test -f "dist/$BASE_NAME"
+              "$PY" scripts/check_bundle.py "dist/$BASE_NAME" "$TARGET"
+              "dist/$BASE_NAME" --help >/dev/null
+              "dist/$BASE_NAME" --player-version
+              "dist/$BASE_NAME" --_yt-dlp --version
             '
 
       - name: Set up Python (from .python-version) for Windows
@@ -301,8 +319,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install . "pyinstaller>=6.21.0"
-          python -m PyInstaller --clean --noconfirm --onefile --name "$env:BASE_NAME" main.py
+          python -m PyInstaller --clean --noconfirm eiga-cli.spec
+          Move-Item dist\eiga-cli.exe "dist\$($env:BASE_NAME).exe"
           if (-not (Test-Path "dist\$($env:BASE_NAME).exe")) { throw "Binary was not produced" }
+          $bin = "dist\$($env:BASE_NAME).exe"
+          python scripts/check_bundle.py $bin "windows-x86_64"
+          foreach ($flags in @(@('--help'), @('--player-version'), @('--_yt-dlp', '--version'))) {
+            & $bin @flags | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Binary check failed: $($flags -join ' ')" }
+          }
 
       # Termux is Bionic (not glibc). PyInstaller must compile its bootloader
       # with Termux clang and link the SysV semaphore shim; the prebuilt Linux
@@ -339,11 +364,20 @@ jobs:
               export CFLAGS="-Wno-deprecated-declarations"
               python -m pip install --upgrade pip setuptools wheel
               python -m pip install --no-binary=pyinstaller "pyinstaller>=6.21.0"
-              python -m pip install "beautifulsoup4>=4.15.0" "httpx>=0.28.1" \
-                "inquirerpy>=0.3.4" "rich>=15.0.0"
+              python -m pip install "beautifulsoup4>=4.15.0" "httpx[http2]>=0.28.1" \
+                "inquirerpy>=0.3.4" "pywebview>=6.2.1" "rich>=15.0.0" \
+                "yt-dlp>=2025.1.1"
               python -m pip install --no-deps .
-              python -m PyInstaller --clean --noconfirm --onefile --name "$BASE_NAME" main.py
+              # Termux has no GTK/WebKitGTK: bundle the player code but force
+              # its browser fallback instead of a native player window.
+              export EIGA_PLAYER_WEBVIEW=0
+              python -m PyInstaller --clean --noconfirm eiga-cli.spec
+              mv dist/eiga-cli "dist/$BASE_NAME"
               test -f "dist/$BASE_NAME"
+              python scripts/check_bundle.py "dist/$BASE_NAME" "termux-aarch64"
+              "dist/$BASE_NAME" --help >/dev/null
+              "dist/$BASE_NAME" --player-version
+              "dist/$BASE_NAME" --_yt-dlp --version
             ' termux-build "$BASE_NAME"
 
       - name: Upload binary artifact

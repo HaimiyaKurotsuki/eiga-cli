@@ -10,7 +10,7 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 uv sync
-uv run pyinstaller --onefile --name eiga-cli main.py
+uv run pyinstaller --clean --noconfirm eiga-cli.spec
 
 $installDir = "$env:LOCALAPPDATA\Programs\eiga-cli"
 
