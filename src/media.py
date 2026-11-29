@@ -1,4 +1,4 @@
-"""Safe filenames and optional external playback/download commands."""
+"""Safe filenames, downloads and embedded eiga-player handoff for playback."""
 
 import base64
 import binascii
@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from rich.console import Console
+from src import player as player_bridge
 from src.utils import canonical_url
 
 
@@ -75,39 +76,13 @@ class Media:
         return [f"{key}: {value}" for key, value in self.headers.items()
                 if "\r" not in key + value and "\n" not in key + value]
 
-    def _vlc_options(self) -> list[str]:
-        """Translate scraper headers into VLC 3.x per-item HTTP access options.
-
-        VLC does not understand mpv's comma-separated `--http-header-fields`.
-        Its HTTP access module exposes only dedicated options for the two
-        headers used here; arbitrary headers such as Cookie cannot be injected
-        from the command line and are reported instead of being silently lost.
-
-        These are VLC *per-item* options (``:name=value``) and must be appended
-        after the media URL. Global ``--http-user-agent`` is ineffective: the
-        VLC CLI calls ``libvlc_new()``, which overwrites that variable with its
-        own default. Item-level variables take precedence over inherited ones,
-        so the per-item form works for both headers.
-        """
-        supported = {
-            "user-agent": ":http-user-agent=",
-            "referer": ":http-referrer=",
-        }
-        options = []
-        for key, value in self.headers.items():
-            if "\r" in key + value or "\n" in key + value:
-                continue
-            flag = supported.get(key.casefold())
-            if flag is None:
-                console.print(
-                    f"[yellow]VLC cannot pass the {key} header; skipping it. "
-                    "Use the browser or download option if the stream requires it.[/yellow]"
-                )
-                continue
-            options.append(flag + value)
-        return options
+    def _play(self, kind: str) -> bool:
+        """Hand the final link to the embedded player (VLC → mpv → window → browser)."""
+        return player_bridge.play(self.url, self.title, self.headers, kind)
 
     def download(self) -> bool:
+        if self.is_magnet:
+            return self._play("magnet")
         options = [("yt-dlp", "yt-dlp"), ("ffmpeg", "ffmpeg"), ("Browser", None)]
         console.print("[cyan]Download with: 1) yt-dlp  2) ffmpeg  3) Browser[/cyan]")
         selection = console.input("Choose 1–3: ").strip()
@@ -144,18 +119,11 @@ class Media:
             return False
 
     def stream(self) -> bool:
-        if not shutil.which("vlc"):
-            console.print("[red]vlc is not installed. Copy this URL into a player:[/red]")
-            console.print(self.url)
-            return False
-        command = ["vlc", self.url]
-        command.extend(self._vlc_options())
-        try:
-            subprocess.run(command, check=True)
-            return True
-        except (OSError, subprocess.CalledProcessError) as exc:
-            console.print(f"[red]Playback failed:[/red] {exc}")
-            return False
+        return self._play("magnet" if self.is_magnet else "media")
 
     def process(self, should_download: bool) -> bool:
+        if self.is_stream_link:
+            return self._play("stream")
+        if self.is_magnet:
+            return self._play("magnet")
         return self.download() if should_download else self.stream()

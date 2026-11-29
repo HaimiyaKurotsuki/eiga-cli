@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+from main import main
 from src.argparser import ArgParse
 from src.config import Config
 from src.providers import ProviderRequest, ResolvedLink
@@ -51,6 +52,19 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         client, request = provider.resolve.await_args.args
         self.assertIsNotNone(client)
         self.assertEqual(ProviderRequest("avatar", "2009", False, True), request)
+
+
+class MainDispatchTests(unittest.TestCase):
+    def test_yt_dlp_flag_is_dispatched_before_cli_parsing(self):
+        argv = ["eiga-cli", "--_yt-dlp", "--version"]
+        with patch("sys.argv", argv), \
+             patch("src.player.player_main", return_value=0) as player, \
+             patch("main.Config") as config_class, \
+             patch("main.ArgParse") as parser_class:
+            self.assertEqual(0, main())
+        player.assert_called_once_with(argv[1:])
+        config_class.assert_not_called()
+        parser_class.assert_not_called()
 
 
 if __name__ == "__main__":

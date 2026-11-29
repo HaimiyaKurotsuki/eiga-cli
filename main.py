@@ -39,8 +39,13 @@ async def run(args: ArgParse, config: Config) -> int:
 
 
 def main() -> int:
+    # Internal yt-dlp mode: the embedded player's mpv shim calls this binary as
+    # `eiga-cli --_yt-dlp ...`. It must be intercepted before eiga-cli's parser.
+    if sys.argv[1:2] == ["--_yt-dlp"]:
+        from src.player import player_main
+        return player_main(sys.argv[1:])
     try:
-        args = ArgParse().parse()  # --help exits before any network request.
+        args = ArgParse().parse()  # --help/--player-version exit before any network request.
         config = Config()
         if not config.fetch_config():
             console.print("[yellow]Remote config unavailable; using saved domains.[/yellow]")

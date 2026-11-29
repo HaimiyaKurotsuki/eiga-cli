@@ -5,6 +5,11 @@ from unittest.mock import patch
 from src.media import Media
 
 
+def options(argv: list[str]) -> dict[str, str]:
+    """Collect the flag/value pairs passed to eiga-player (argv[0] is the URL)."""
+    return {argv[index]: argv[index + 1] for index in range(1, len(argv) - 1, 2)}
+
+
 class MediaTests(unittest.TestCase):
     def test_filename_is_sanitized_and_never_overwrites_existing(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -22,45 +27,76 @@ class MediaTests(unittest.TestCase):
         media = Media("https://cdn.example/Nanban%20%282012%29.mp4?signature=abc")
         self.assertEqual("Nanban (2012).mp4", media.filename)
 
-    def test_media_url_is_canonical_and_vlc_argv_keeps_query_tokens(self):
+    def test_play_options_are_canonical_and_carry_headers_referer_and_cookies(self):
         raw = ("https://open.southbytes.xyz/files/Tamil 2026 Movies/Sshhh (2026)/"
                "Sshhh 2026 Epi 04).mp4?htag=a95b81e&etag=1796050186")
-        with patch("src.media.shutil.which", return_value="/usr/bin/vlc"), \
-             patch("src.media.subprocess.run") as run:
-            media = Media(raw, "Sshhh")
+        headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://site.example/page",
+                   "Cookie": "a=1, b=2"}
+        with patch("src.player.player_main", return_value=0) as player:
+            media = Media(raw, "Sshhh", headers=headers)
             self.assertTrue(media.stream())
-        expected = ("https://open.southbytes.xyz/files/Tamil%202026%20Movies/Sshhh%20(2026)/"
-                    "Sshhh%202026%20Epi%2004).mp4?htag=a95b81e&etag=1796050186")
-        self.assertEqual(expected, media.url)
-        argv = run.call_args.args[0]
-        self.assertEqual("vlc", argv[0])
-        self.assertEqual(expected, argv[1])
-        self.assertIn("?htag=a95b81e&etag=1796050186", argv[1])
-        self.assertFalse(any(argument.startswith("--http-header-fields") for argument in argv))
+        argv = player.call_args.args[0]
+        self.assertEqual(
+            "https://open.southbytes.xyz/files/Tamil%202026%20Movies/Sshhh%20(2026)/"
+            "Sshhh%202026%20Epi%2004).mp4?htag=a95b81e&etag=1796050186", argv[0])
+        self.assertEqual({
+            "--title": "Sshhh",
+            "--header": "User-Agent: Mozilla/5.0",
+            "--referer": "https://site.example/page",
+            "--cookies": "a=1, b=2",
+            "--kind": "media",
+        }, options(argv))
 
-    def test_vlc_receives_dedicated_user_agent_and_referrer_flags(self):
-        headers = {
-            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64)",
-            "Referer": "https://movies.downloadpage.xyz/download/page/99789",
-        }
-        with patch("src.media.shutil.which", return_value="/usr/bin/vlc"), \
+    def test_magnet_download_and_play_are_handed_to_the_player_as_magnets(self):
+        magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
+        media = Media(magnet, "Example")
+        self.assertTrue(media.is_magnet)
+        with patch("src.player.player_main", return_value=0) as player, \
              patch("src.media.subprocess.run") as run:
-            Media("https://cdn.example/movie.mp4?htag=a&etag=b", headers=headers).stream()
-        argv = run.call_args.args[0]
-        self.assertEqual("https://cdn.example/movie.mp4?htag=a&etag=b", argv[1])
-        self.assertEqual(f":http-user-agent={headers['User-Agent']}", argv[2])
-        self.assertEqual(f":http-referrer={headers['Referer']}", argv[3])
-        self.assertFalse(any(argument.startswith("--http-header-fields") for argument in argv))
-        self.assertFalse(any(argument.startswith("--http-user-agent") for argument in argv))
+            self.assertTrue(media.download())
+            self.assertTrue(media.stream())
+        self.assertEqual(2, player.call_count)
+        for call in player.call_args_list:
+            argv = call.args[0]
+            self.assertEqual(magnet, argv[0])
+            self.assertEqual("magnet", options(argv)["--kind"])
+        run.assert_not_called()
 
-    def test_unsupported_headers_are_skipped_with_a_warning(self):
-        with patch("src.media.shutil.which", return_value="/usr/bin/vlc"), \
-             patch("src.media.subprocess.run") as run, \
-             patch("src.media.console.print") as printed:
-            Media("https://cdn.example/movie.mp4", headers={"Cookie": "a=1, b=2"}).stream()
+    def test_stream_link_uses_stream_kind_without_tool_prompt(self):
+        url = "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24#watch"
+        with patch("src.player.player_main", return_value=0) as player, \
+             patch("src.media.console.input") as prompt, \
+             patch("src.media.subprocess.run") as run:
+            self.assertTrue(Media(url, "S01E24", kind="stream").process(True))
+        argv = player.call_args.args[0]
+        self.assertEqual(url, argv[0])  # the #watch fragment survives
+        self.assertEqual("stream", options(argv)["--kind"])
+        prompt.assert_not_called()
+        run.assert_not_called()
+
+    def test_ordinary_stream_link_drops_watch_fragment(self):
+        url = "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24#watch"
+        self.assertEqual(
+            "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24",
+            Media(url, "S01E24").url)
+
+    def test_player_failure_returns_false(self):
+        with patch("src.player.player_main", return_value=1), \
+             patch("src.player.console.print"):
+            self.assertFalse(Media("https://cdn.example/movie.mp4", "Movie").stream())
+
+    def test_download_still_uses_external_yt_dlp_for_media_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("src.media.console.input", return_value="1"), \
+                 patch("src.media.console.print"), \
+                 patch("src.media.shutil.which", return_value="/usr/bin/yt-dlp"), \
+                 patch("src.media.subprocess.run") as run:
+                media = Media("https://cdn.example/movie.mp4", "Movie", directory)
+                self.assertTrue(media.download())
         argv = run.call_args.args[0]
-        self.assertEqual(["vlc", "https://cdn.example/movie.mp4"], argv)
-        self.assertTrue(any("Cookie" in str(call) for call in printed.call_args_list))
+        self.assertEqual("yt-dlp", argv[0])
+        self.assertEqual("https://cdn.example/movie.mp4", argv[1])
+        self.assertEqual(str(media.output_path), argv[argv.index("-o") + 1])
 
 
 if __name__ == "__main__":

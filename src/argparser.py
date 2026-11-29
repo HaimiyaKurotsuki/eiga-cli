@@ -1,11 +1,20 @@
 import argparse
 
+from src.version import EMBEDDED_PLAYER_VERSION
+
 
 class ArgParse:
     def __init__(self):
         parser = argparse.ArgumentParser(
             prog="eiga-cli",
-            description="Browse, stream and download Tamil and English movies."
+            description="Browse, stream and download Tamil, English and YTSRS movies and series."
+        )
+
+        parser.add_argument(
+            "--player-version",
+            action="version",
+            version=f"eiga-player {EMBEDDED_PLAYER_VERSION}",
+            help="Show the version of the embedded eiga-player"
         )
 
         # provider selection

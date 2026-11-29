@@ -1,9 +1,10 @@
 import io
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 from src.argparser import ArgParse
+from src.version import EMBEDDED_PLAYER_VERSION
 
 
 class ArgParseTests(unittest.TestCase):
@@ -79,6 +80,14 @@ class ArgParseTests(unittest.TestCase):
         self.assertRejected("--tamil")
         self.assertRejected("--tamil", "--dubbed")
         self.assertRejected("--tamil", "-p", "-d")
+
+    def test_player_version_prints_embedded_version_without_network(self):
+        output = io.StringIO()
+        with patch("sys.argv", ["eiga-cli", "--player-version"]), redirect_stdout(output):
+            with self.assertRaises(SystemExit) as exit:
+                ArgParse().parse()
+        self.assertEqual(0, exit.exception.code)
+        self.assertIn(f"eiga-player {EMBEDDED_PLAYER_VERSION}", output.getvalue())
 
     def test_english_requires_search_and_rejects_conflicting_flags(self):
         self.assertRejected("--english")

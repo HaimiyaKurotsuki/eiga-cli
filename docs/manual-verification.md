@@ -1,0 +1,185 @@
+# Manual verification checklist
+
+This checklist covers behavior that cannot be proven by the offline test suite:
+GUI playback, external player installation, WebView2/WebKitGTK, torrent handoff,
+TLS inside the player window, and target-specific browser fallback. Run it on a
+clean build from `eiga-cli.spec`, record the results, and keep this file updated
+when behavior changes.
+
+Source of truth for the automated/build checks:
+[verification.md](verification.md). The exact stream URL used during
+eiga-player development is:
+
+```text
+https://zokoanime.video/stream/mal/64340/1/sub?autostart=true&asi=0&autonext=0
+```
+
+Use only streams you are allowed to access. For repeatable failure-path tests,
+prefer a local HTTP server or a small test file over a live third-party site.
+
+## 0. Record the environment
+
+- [ ] Date and tester: `______________________________`
+- [ ] OS, architecture and version: `______________________________`
+- [ ] Binary artifact path and SHA-256: `______________________________`
+- [ ] eiga-cli version from `pyproject.toml` / artifact name: `______________`
+- [ ] Python version used to build: `______________________________`
+- [ ] VLC version/path: `______________________________`
+- [ ] mpv version/path: `______________________________`
+- [ ] Native webview available: `WebView2` / `WebKitGTK` / `none`
+- [ ] Default browser: `______________________________`
+
+## 1. Fresh build and binary-level checks
+
+Run on the machine that will execute the binary. Replace `<target>` with one of
+`linux-x86_64`, `linux-aarch64`, `windows-x86_64`, `termux-aarch64`.
+
+- [ ] Build from the spec, not from `main.py`:
+      `uv run pyinstaller --clean --noconfirm eiga-cli.spec`
+- [ ] Browser-only variant built with `EIGA_PLAYER_WEBVIEW=0` on Termux and
+      Linux aarch64; full native backend attempted on Linux x86_64 (with
+      `uv sync --extra player-webview`) and Windows x86_64.
+- [ ] `dist/` contains one executable (`eiga-cli` or `eiga-cli.exe`) and no
+      companion `eiga-player` binary.
+- [ ] `<binary> --help` exits 0 and lists `--player-version` but no `--mode`.
+- [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.1.9`).
+- [ ] `<binary> --_yt-dlp --version` prints the bundled yt-dlp version and does
+      **not** show an eiga-cli argparse error.
+- [ ] Archive guard passes:
+      `python scripts/check_bundle.py <artifact> <target>`.
+- [ ] No UPX-compressed `python3*.dll` on Windows (covered by the guard).
+
+Linux shell:
+
+```bash
+BIN=dist/eiga-cli
+"$BIN" --help
+"$BIN" --player-version
+"$BIN" --_yt-dlp --version
+python scripts/check_bundle.py "$BIN" linux-x86_64
+```
+
+Windows PowerShell:
+
+```powershell
+$bin = "dist\eiga-cli.exe"
+& $bin --help
+& $bin --player-version
+& $bin --_yt-dlp --version
+python scripts\check_bundle.py $bin windows-x86_64
+```
+
+## 2. CLI source-selection smoke checks
+
+These need network access to the configured sources and legal test titles.
+
+- [ ] `--tamil --search <title> --play` reaches the provider, lets you choose a
+      release/server, and hands the final link to the embedded player.
+- [ ] `--english --search <title> --play` does the same for isaidub.
+- [ ] `--dubbed --search <title> --play` merges both dubbed sources and hands
+      over the chosen link.
+- [ ] `--tamil --latest --play` still works without `--search`.
+- [ ] `--yts --search <title> --play` reaches YTSRS and uses the embedded
+      player only at the final handoff.
+- [ ] Download remains unchanged: `--tamil --search <title>` still offers the
+      `yt-dlp` / `ffmpeg` / browser choice rather than starting the player.
+
+## 3. Native player targets: Linux x86_64 and Windows x86_64
+
+Run with a VLC and/or mpv installed. For the exact URL, start with the Zoko URL
+above; also test one ordinary direct media file URL if available.
+
+- [ ] Linux source checkout was prepared with `uv sync --extra player-webview`;
+      `uv run python -c "import gi"` succeeds and the player reports a usable
+      native backend. A plain `uv sync`/`uv run` isolates `gi` and forces the
+      browser fallback.
+- [ ] Direct media → VLC starts first and plays audio/video.
+- [ ] VLC fails or is unavailable → `[eiga-player] VLC could not play it;
+      trying mpv.` appears and mpv plays the link.
+- [ ] YouTube URL → `[eiga-player] YouTube link: using mpv directly.`
+      appears; mpv plays through the bundled yt-dlp shim, with no separate
+      `yt-dlp` install required.
+- [ ] When VLC and mpv are both unavailable/failing → a WebKitGTK or WebView2
+      window opens; no regular browser tab is used.
+- [ ] If PyGObject/WebKitGTK is absent, the log says
+      `Native player window unavailable; using browser fallback.` with **no**
+      `[pywebview] GTK cannot be loaded` / `QT cannot be loaded` tracebacks.
+- [ ] Zoko stream page → native player window opens, video plays, and there is
+      **no** `TLS support is not available` message.
+- [ ] Referer/cookie-protected media plays inside the player window (no 403).
+- [ ] HLS test stream plays in the player window.
+- [ ] Closing the player window returns to the CLI with a sensible status.
+
+Useful failure simulation (Linux): make executable wrapper scripts that exit 1
+and point the overrides at them. A non-existent override is not enough because
+the player then falls back to PATH discovery.
+
+```bash
+mkdir -p /tmp/eiga-fail
+printf '#!/bin/sh\nexit 1\n' > /tmp/eiga-fail/vlc
+printf '#!/bin/sh\nexit 1\n' > /tmp/eiga-fail/mpv
+chmod +x /tmp/eiga-fail/vlc /tmp/eiga-fail/mpv
+EIGA_VLC=/tmp/eiga-fail/vlc EIGA_MPV=/tmp/eiga-fail/mpv \
+  dist/eiga-cli --tamil --search <title> --play
+```
+
+## 4. Browser-only targets: Termux aarch64 and Linux aarch64
+
+- [ ] Binary runs on the target; `--help`, `--player-version` and
+      `--_yt-dlp --version` work there.
+- [ ] Starting playback sets `EIGA_NO_WEBVIEW=1`; no GTK/WebKitGTK import or
+      native player window is attempted.
+- [ ] Direct media with VLC/mpv present still uses those external players.
+- [ ] With VLC/mpv absent or failing, the default browser opens the loopback
+      player page rather than a blank/error page.
+- [ ] Zoko stream page opens the site/embed page or the loopback page in the
+      browser with no TLS/proxy error.
+- [ ] Referer/cookie-protected media is not rejected with 403 in the browser
+      fallback.
+- [ ] Exit status is sensible after closing the browser or interrupting.
+
+Optional explicit override on any desktop:
+
+```bash
+EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
+```
+
+## 5. YTS-specific handoff
+
+- [ ] Movie `[file]` release → choosing Download opens the OS torrent handler
+      with the raw `magnet:` link, not a browser page.
+- [ ] Series pack → same magnet handoff.
+- [ ] `[file]` episode → choosing Watch opens the embedded player (or browser
+      fallback), not a torrent download.
+- [ ] `[watch only]` episode → goes straight to the embedded player/browser
+      without a download prompt.
+- [ ] Last-resort `#watch` URL keeps its fragment after provider resolution.
+- [ ] No `yt-dlp`/`ffmpeg` command is run for magnets or stream pages.
+
+## 6. Failure and interruption checks
+
+- [ ] Ctrl+C during playback prints `Playback interrupted.` and the CLI exits
+      with failure (the player's 130 is mapped to eiga-cli failure).
+- [ ] A resolved link with no working VLC/mpv/webview/browser path prints the
+      "copy this link into a player" message with the raw URL.
+- [ ] A resolved link with a malformed header does not crash the CLI; the
+      CR/LF-bearing header is dropped before player args (status-2 handling is
+      covered by `tests/test_player.py`).
+- [ ] Remote config outage still falls back to saved/local domains and playback
+      can be started.
+
+## 7. Sign-off
+
+- [ ] All applicable boxes checked.
+- [ ] Failures recorded below with OS/arch, artifact SHA-256 and console output.
+- [ ] Screenshots kept for native-window and browser-fallback results where
+      useful.
+
+```text
+Target: ____________________________________________________________
+Artifact SHA-256: __________________________________________________
+Result: PASS / PASS WITH NOTES / FAIL
+Notes / console output:
+____________________________________________________________________
+____________________________________________________________________
+```
