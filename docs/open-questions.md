@@ -57,8 +57,9 @@ this point.
 21. Series selection is two-stage: "Season / whole-show packs" versus
     "Individual episodes". Packs come from `#episodes div.fold[id]` qboxes;
     episodes use the season strip JSON (`f` marks standalone files) and the
-    episode page `#torrents`; an `[file]` episode then asks Download (magnet) or
-    Watch in the embedded player, while `[watch only]` goes straight to it.
+    episode page `#torrents`; an episode with a file then asks Magnet stream or
+    Web stream, while a watch-only episode goes straight to it. Picker entries
+    keep the site's plain titles.
 22. Watch-only episodes open a dedicated embed player URL from the page's
     `srvMixin` server list (preferring the ad-free `VidSrc VIP` embed); the link
     stays a stream page, never a torrent. A best-effort VidSrc metadata
@@ -93,3 +94,7 @@ this point.
     The Spider-Man WebKit internal error is external to YTS scraping: upstream
     metadata is valid, so the documented fallback is `EIGA_NO_WEBVIEW=1` to open
     the same embed in the system browser.
+28. A YTS movie with both a torrent and a playable dedicated embed offers the
+   same **Magnet stream** / **Web stream** choice as a series episode with a
+   standalone file; watch-only movies still open the player directly.
+   Stream checks stay lazy, so choosing Magnet stream does not preflight embeds.

@@ -117,6 +117,23 @@ MOVIE_FALLBACK_HTML = f"""
 ])}')) }}"></div>
 """
 
+MOVIE_WITH_FILE_HTML = MOVIE_HTML + f"""
+<div x-data="{{ {MOVIE_SERVER_JS} }}"></div>
+"""
+GROUPED_MOVIE_WITH_FILE_HTML = GROUPED_MOVIE_HTML + f"""
+<div x-data="{{ {MOVIE_SERVER_JS} }}"></div>
+"""
+MOVIE_DEAD_SERVER_HTML = MOVIE_HTML + f"""
+<div x-data="{{ srvMixin(JSON.parse('{alpine_json_literal([
+    MOVIE_SERVERS[1],
+    {"n": "Clean player", "st": "ok", "ads": False,
+     "t": "https://embed.example/movie/1458300"},
+])}')) }}"></div>
+"""
+MOVIE_DEAD_ONLY_HTML = MOVIE_HTML + f"""
+<div x-data="{{ srvMixin(JSON.parse('{alpine_json_literal([MOVIE_SERVERS[1]])}')) }}"></div>
+"""
+
 EPISODE_WATCH_ONLY_HTML = f"""
 <div x-data="{{ cs: 1, ce: 1, {SERVER_JS} }}"></div>
 <section id="torrents"></section>
@@ -253,6 +270,87 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(("https://embed.vidsrc.to/embed/movie/1458300",),
                          resolved.fallbacks)
         select.assert_not_called()  # alternates stay out of the picker
+
+    async def test_movie_with_file_and_player_offers_magnet_or_web_stream(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": "200"})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            return httpx.Response(200, text=MOVIE_WITH_FILE_HTML)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([1, 0])), \
+                  patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(return_value="web")
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="brand new day", year="2026"))
+        self.assertEqual("stream", resolved.kind)
+        self.assertEqual(
+            "https://embed.vidsrc.si/embed/movie/1458300?autoplay=1&ds_lang=en",
+            resolved.url)
+        self.assertEqual("Which stream do you want?",
+                         select.call_args_list[0].kwargs["message"])
+        self.assertEqual(["Magnet stream", "Web stream"],
+                         [choice.name for choice in select.call_args_list[0].kwargs["choices"]])
+
+    async def test_movie_with_file_and_player_can_still_download(self):
+        api_urls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                api_urls.append(str(request.url))
+                return httpx.Response(200, json={"status_code": "200"})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            return httpx.Response(200, text=GROUPED_MOVIE_WITH_FILE_HTML)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([1, 0])), \
+                  patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(
+                    side_effect=["magnet", "1080p"])
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="brand new day", year="2026"))
+        self.assertEqual("media", resolved.kind)
+        self.assertIn("btih:HIGH", resolved.url)
+        self.assertEqual([], api_urls)
+        names = [choice.name for choice in select.call_args_list[1].kwargs["choices"]]
+        self.assertEqual(["2160p (1)", "1080p (2)", "All qualities (3)"], names)
+
+    async def test_movie_watch_skips_dead_server_for_next_clean_embed(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": 404})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            return httpx.Response(200, text=MOVIE_DEAD_SERVER_HTML)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([1, 0])), \
+                  patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(return_value="web")
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="brand new day", year="2026"))
+        self.assertEqual("https://embed.example/movie/1458300", resolved.url)
+        self.assertEqual("stream", resolved.kind)
+
+    async def test_movie_watch_with_no_working_stream_keeps_the_magnet(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": 404})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            return httpx.Response(200, text=MOVIE_DEAD_ONLY_HTML)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([1, 0])), \
+                  patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(return_value="web")
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="brand new day", year="2026"))
+        self.assertEqual("media", resolved.kind)
+        self.assertTrue(resolved.url.startswith("magnet:"))
 
     async def test_release_picker_groups_by_quality_and_puts_most_seeded_first(self):
         def handler(request: httpx.Request) -> httpx.Response:
@@ -420,12 +518,12 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
             with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([0, 1, 0])), \
                  patch("src.providers.yts.provider.inquirer.select") as select:
                 select.return_value.execute_async = AsyncMock(
-                    side_effect=["episodes", "download"])
+                    side_effect=["episodes", "magnet"])
                 resolved = await self.provider.resolve(
                     client, ProviderRequest(query="jjk", year="2020"))
         self.assertTrue(resolved.url.startswith("magnet:?xt=urn:btih:FILE"))
         actions = select.call_args_list[-1].kwargs["choices"]
-        self.assertEqual(["Download (magnet)", "Watch in browser"],
+        self.assertEqual(["Magnet stream", "Web stream"],
                          [choice.name for choice in actions])
 
     async def test_episode_with_file_can_watch_in_browser(self):
@@ -440,7 +538,7 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
             with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([0, 1, 0])), \
                  patch("src.providers.yts.provider.inquirer.select") as select:
                 select.return_value.execute_async = AsyncMock(
-                    side_effect=["episodes", "watch"])
+                    side_effect=["episodes", "web"])
                 resolved = await self.provider.resolve(
                     client, ProviderRequest(query="jjk", year="2020"))
         self.assertEqual(

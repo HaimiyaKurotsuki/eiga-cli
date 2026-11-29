@@ -153,13 +153,23 @@ the generic HTTPS-only resolver:
   `All qualities (45)`); only the chosen group is listed, sorted by seeds
   descending. With a single quality, or a single watch-only stream, the quality
   step is skipped.
+- A movie page with both magnets and a standalone embed from `srvMixin` first
+  offers **Magnet stream** or **Web stream**, mirroring the choice for a series
+  episode with a standalone file. Magnet stream goes to the existing
+  quality/release picker with no stream preflight. Web stream calls
+  `_stream_fallback()` for that movie page; if no stream survives, the magnets
+  are offered with a warning. Movies with only magnets, or only a stream, keep
+  their direct path.
 - Series detail pages have no `#torrents`. A two-stage prompt first offers
   "Season / whole-show packs" (`#episodes div.fold[id]` qboxes) or "Individual
   episodes". Episodes come from the embedded `sid`/`seasons`/`eps` Alpine data
   and `/ajax/series/<sid>/season/<n>/strip` (`a` marks availability, `f` marks
   standalone files). An episode page's `#torrents` contains its standalone
-  magnets. An episode marked `a:false` goes straight to the pack magnets without
-  fetching its page; episodes with no standalone file are watch-only. When a file
+  magnets. An episode with a file asks **Magnet stream** or **Web stream**;
+  choosing Web stream uses the same dedicated player path as a watch-only
+  episode. An episode marked `a:false` goes straight to the pack magnets without
+  fetching its page; episodes with no standalone file are watch-only. Picker
+  entries keep the site's plain titles. When a file
   episode has no magnets (or the episode is watch-only), `_stream_fallback()`
   ranks the page's `srvMixin(JSON.parse('…'))` server list: ad-free servers first,
   `st:"ok"` next, `VidSrc VIP` preferred, with the site-host `lightserv/tv/...`

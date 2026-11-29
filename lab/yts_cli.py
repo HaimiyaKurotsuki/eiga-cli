@@ -129,7 +129,7 @@ def watch_fallback(soup: BeautifulSoup, page_url: str,
         url = button.get("data-watch", "")
         if not url.startswith("https://"):
             continue
-        label = button.get("data-watch-label") or "Watch in browser"
+        label = button.get("data-watch-label") or "Web stream"
         found.setdefault(url, Release(f"[stream] {label} (browser only)", url, page_url, True))
     return list(found.values())
 

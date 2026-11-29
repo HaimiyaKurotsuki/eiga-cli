@@ -105,6 +105,14 @@ class YtsProvider(Provider):
             releases = self._torrent_links(page.soup, "#torrents", page.url)
             if not releases:
                 releases = await self._stream_fallback(client, page.soup, page.url)
+            elif (self._player_candidates(text, page.url)
+                  and await self._choose_stream() == "web"):
+                # A movie with both a file and a dedicated embed offers the same
+                # choice as a series episode with a standalone file.
+                try:
+                    releases = await self._stream_fallback(client, page.soup, page.url)
+                except ValueError as exc:
+                    console.print(f"[yellow]{exc} Offering the torrent instead.[/yellow]")
         if not releases:
             raise ValueError("No download or stream option found on that page.")
 
@@ -115,6 +123,15 @@ class YtsProvider(Provider):
         fallbacks = selected.fallbacks if kind == "stream" else ()
         return ResolvedLink(selected.url, chosen.title, selected.referer or page.url,
                             kind, fallbacks)
+
+    @staticmethod
+    async def _choose_stream() -> str:
+        """Ask whether to stream the magnet or open a dedicated web player."""
+        return await inquirer.select(
+            message="Which stream do you want?",
+            choices=[Choice(value="magnet", name="Magnet stream"),
+                     Choice(value="web", name="Web stream")],
+        ).execute_async()
 
     @staticmethod
     def _srv_servers(text: str) -> list[dict]:
@@ -348,15 +365,8 @@ class YtsProvider(Provider):
         season = int(cs.group(1)) if cs else None
         episode_no = int(ce.group(1)) if ce else None
 
-        watch = False
-        if getattr(chosen, "has_file", False):
-            action = await inquirer.select(
-                message="Download the file or watch in the browser?",
-                choices=[Choice(value="download", name="Download (magnet)"),
-                         Choice(value="watch", name="Watch in browser")],
-            ).execute_async()
-            watch = action == "watch"
-        if watch:
+        if (getattr(chosen, "has_file", False)
+                and await self._choose_stream() == "web"):
             return await self._stream_fallback(
                 client, episode_page.soup, episode_page.url, packs=packs,
                 season=season, episode=episode_no)

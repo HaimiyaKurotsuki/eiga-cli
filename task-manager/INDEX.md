@@ -11,3 +11,4 @@
 | DONE | 2026-11-29 | Refactor eiga-player access to PyPI package | [007-refactoring-eiga-player.md](tasks/007-refactoring-eiga-player.md) |
 | DONE | 2026-11-29 | Fix YTS stream and player failures | [008-fix-yts-stream-player-failures.md](tasks/008-fix-yts-stream-player-failures.md) |
 | DONE | 2026-11-29 | Pass ordered stream fallbacks to eiga-player | [009-player-stream-fallback-and-webkit.md](tasks/009-player-stream-fallback-and-webkit.md) |
+| DONE | 2026-11-29 | Offer Watch option for YTSRS movies | [010-movie-watch-option.md](tasks/010-movie-watch-option.md) |

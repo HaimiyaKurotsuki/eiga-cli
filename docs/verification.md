@@ -15,7 +15,7 @@ With `uv`, the same commands are prefixed with `uv run`, and `uv sync` sets up
 the environment. `uv run eiga-cli --help` checks the installed console script
 without network access.
 
-At the time these notes were written, the full suite reported 106 tests, all OK,
+At the time these notes were written, the full suite reported 110 tests, all OK,
 and `compileall` produced no output. A local one-file build was smoke-tested with
 `--help`, `--player-version` and `--_yt-dlp --version`; the archive contains
 `eiga_player/assets/hls.min.js` and the OpenSSL libraries.
@@ -30,7 +30,7 @@ and `compileall` produced no output. A local one-file build was smoke-tested wit
 | `tests/test_media.py` | Filename safety, embedded-player argv for media/magnet/stream links, `#watch` fragment preservation, canonicalized/deduplicated stream fallbacks, header handling, external yt-dlp downloads |
 | `tests/test_player.py` | Player argv mapping and `--fallback` contract, installed-player parsing of generated argv, browser-only target detection (including a Linux desktop without WebKitGTK), `EIGA_NO_WEBVIEW` setup, player exit-code mapping, embedded version constant |
 | `tests/test_providers.py` | Moviesda, isaidub and dubbed providers, movie/server selection, pagination, caching, HLS fallback, combined dubbed merge and source tags, English search and year filtering |
-| `tests/test_providers_yts.py` | YTSRS search cards, movie magnets, quality grouping and seed sorting, series packs/episodes branch, season strip (including `a:false`), plain picker labels, dedicated-player ranking, dead-VidSrc preflight, ordered embed fallbacks, pack/ad-server choices, `[file]` Download/Watch choice, registry conflicts |
+| `tests/test_providers_yts.py` | YTSRS search cards, movie magnets, quality grouping and seed sorting, series packs/episodes branch, season strip (including `a:false`), plain picker labels, dedicated-player ranking, dead-VidSrc preflight, ordered embed fallbacks, pack/ad-server choices, Magnet/Web stream choice for movies and episodes, plain picker labels, registry conflicts |
 | `tests/test_scraper.py` | HTTPS/redirect checks, media detection, link discovery |
 | `tests/test_utils.py` | URL canonicalization and rejected URLs |
 

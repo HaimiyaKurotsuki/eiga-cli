@@ -24,18 +24,21 @@ Source of truth: `src/argparser.py`, `main.py`, `README.md`,
 ## `--yts` interactive flow
 
 1. Pick a movie or series from search results.
-2. For a series, pick **Season / whole-show packs** or **Individual episodes**.
-3. For an individual episode marked `[file]`, pick **Download (magnet)** or
-   **Watch in player**. `[watch only]` episodes skip this prompt and go straight
-   to the embedded player. Watch mode uses the dedicated embed player from the
-   episode page's server list (with a best-effort dead-server check), falling back
-   to pack magnets or an explicit ad-backed server choice; Download mode hands the
-   site's raw `magnet:` link to the OS torrent handler. Unavailable (`a:false`)
-   and streamless episodes offer the pack magnets instead of a `#watch` page.
-4. If several torrent files exist, pick a quality group (with counts) and then a
+2. If the movie has both a torrent and a playable embed, pick **Magnet stream**
+   or **Web stream**; watch-only movies open the player directly.
+3. For a series, pick **Season / whole-show packs** or **Individual episodes**.
+4. For an episode with a standalone file, pick **Magnet stream** or **Web
+   stream**. `[watch only]` episodes skip this prompt and go straight to the
+   embedded player; unavailable (`a:false`) and streamless episodes offer the
+   pack magnets. Web stream uses the dedicated embed player from the page's
+   server list (with a best-effort dead-server check), falling back to packs or
+   an explicit ad-backed server choice; Magnet stream hands the site's raw
+   `magnet:` link to the OS torrent handler.
+5. If several torrent files exist, pick a quality group (with counts) and then a
    release, sorted by seed count.
 
-Picker entries show the site's original titles without added bracketed tags.
+Picker choices show the site's original titles without added bracketed tags;
+the stream choice and quality groups are handled by the prompts above.
 
 ## Validation in `ArgParse.parse()`
 

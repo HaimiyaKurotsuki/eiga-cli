@@ -77,9 +77,10 @@ bound to the browser's IP, so no stable direct media URL can be handed out.
 three dedicated tests (85 tests total).
 
 ## Follow-up: watch choice for `[file]` episodes
-An episode marked `[file]` now prompts **Download (magnet)** or **Watch in
-browser** after it is chosen. Watch uses the same `srvMixin` dedicated-player
-path as `[watch only]`, so no magnet is opened; Download keeps the raw magnet.
+An episode marked `[file]` now prompts **Magnet stream** or **Web stream**
+(labels later renamed from "Download (magnet)" / "Watch in browser") after it is
+chosen. Web stream uses the same `srvMixin` dedicated-player path as
+`[watch only]`, so no magnet is opened; Magnet stream keeps the raw magnet.
 Live-checked with JJK S01E14 (`f:true`): Download handed the real magnet to the
 torrent handler, Watch opened
 `https://embed.vidsrc.si/embed/tv/95479/1/14?autoplay=1&ds_lang=en`. Covered by
