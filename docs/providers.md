@@ -155,24 +155,25 @@ the generic HTTPS-only resolver:
 - Series detail pages have no `#torrents`. A two-stage prompt first offers
   "Season / whole-show packs" (`#episodes div.fold[id]` qboxes) or "Individual
   episodes". Episodes come from the embedded `sid`/`seasons`/`eps` Alpine data
-  and `/ajax/series/<sid>/season/<n>/strip` (`f` marks standalone files). An
-  episode page's `#torrents` contains its standalone magnets. An episode marked
-  `[file]` asks **Download (magnet)** or **Watch in browser**; choosing Watch uses
-  the same dedicated player path as `[watch only]` and skips the magnet prompt.
-  When a file episode has no magnets (or the episode is `[watch only]`),
-  a **dedicated embed player URL** from the page's
-  `srvMixin(JSON.parse('…'))` list is returned as `kind="stream"`, clearly
-  labelled browser-only. The first clean, ad-free, working player is preferred
-  (`VidSrc VIP` on the live site, e.g.
+  and `/ajax/series/<sid>/season/<n>/strip` (`a` marks availability, `f` marks
+  standalone files). An episode page's `#torrents` contains its standalone
+  magnets. An episode marked `a:false` goes straight to the pack magnets without
+  fetching its page; episodes with no standalone file are watch-only. When a file
+  episode has no magnets (or the episode is watch-only), `_stream_fallback()`
+  ranks the page's `srvMixin(JSON.parse('…'))` server list: ad-free servers first,
+  `st:"ok"` next, `VidSrc VIP` preferred, with the site-host `lightserv/tv/...`
+  handover page, `test:true` servers and unresolved URL templates excluded. The
+  best candidate is returned as `kind="stream"`, shown under the server's own
+  name (e.g.
   `https://embed.vidsrc.si/embed/tv/<tmdb>/<season>/<episode>?autoplay=1&ds_lang=en`).
-  This opens only the player page, not the whole YTS catalogue page.
-  The raw `lightserv/tv/...` URL is **not** returned: it is an iframe handover
-  page that only works inside the site's player (opened standalone it says
-  "Pick another server above."). The actual HLS URLs are behind short-lived,
-  IP-bound tokens inside the embed players, so no reliable direct media URL can
-  be extracted by the CLI. If no usable server list is present, the last resort
-  is the episode page URL plus `#watch`; `Media` preserves that fragment for
-  `kind="stream"` links even though normal URLs are canonicalized.
+  For VidSrc-family embeds a best-effort metadata preflight rejects a known-dead
+  item (`status_code != 200` from `data.vidsrc.sh/api.php`); network/format errors
+  are inconclusive and never block playback. If no ad-free player survives, the
+  CLI offers the series' pack magnets, an explicit **Try other servers (may
+  contain ads)** choice, or Cancel. The whole-page `#watch` fallback was removed:
+  it opened the catalogue site with ads instead of a player. The actual HLS URLs
+  are behind short-lived, IP-bound tokens inside the embeds, so no reliable
+  direct media URL can be extracted by the CLI.
 - The final `ResolvedLink` carries the raw `magnet:` URL and the detail page as
   referer. `Media` maps magnets to `--kind magnet` and hands them to the OS
   torrent handler via the embedded player, skipping `yt-dlp`/`ffmpeg`/`vlc`;

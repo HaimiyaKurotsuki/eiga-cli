@@ -7,8 +7,10 @@ original lab prototype. Correction after live testing: the `lightserv/tv/...`
 `data-watch` URL is an iframe handover page and does not play when opened
 standalone — the shipped provider instead opens a dedicated embed player from
 the page's `srvMixin` list (the ad-free `VidSrc VIP` embed), not the whole YTS
-page; the page plus `#watch` is only a last resort. Direct HLS URLs are behind
-short-lived, IP-bound tokens in the embeds and cannot be extracted reliably.
+page. The page plus `#watch` used to be a last resort but was removed in task
+008 after it opened the catalogue with ads instead of a player; the fallback is
+now pack magnets or an explicit ad-backed server choice. Direct HLS URLs are
+behind short-lived, IP-bound tokens in the embeds and cannot be extracted reliably.
 
 ## A. Site facts (final, verified)
 

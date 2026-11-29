@@ -153,7 +153,12 @@ EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
       fallback), not a torrent download.
 - [ ] `[watch only]` episode → goes straight to the embedded player/browser
       without a download prompt.
-- [ ] Last-resort `#watch` URL keeps its fragment after provider resolution.
+- [ ] Episodes, servers and packs appear under their plain titles with no added
+      bracketed tags.
+- [ ] Unavailable (`a:false`) or streamless episode → pack magnets offered,
+      never the whole YTS page with ads and no `#watch` handoff.
+- [ ] Dead preferred embed (VidSrc metadata 404) → pack magnets or an explicit
+      "other servers (may contain ads)" choice, not a "Media not found" dead end.
 - [ ] No `yt-dlp`/`ffmpeg` command is run for magnets or stream pages.
 
 ## 6. Failure and interruption checks

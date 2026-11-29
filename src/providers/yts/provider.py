@@ -38,6 +38,21 @@ class Episode(Link):
     """A season-strip episode; `has_file` decides whether Download is offered."""
 
     has_file: bool = False
+    available: bool = True
+
+
+@dataclass(frozen=True)
+class StreamCandidate:
+    """A standalone embed URL ranked from the site's server list."""
+
+    name: str
+    url: str
+    ads: bool
+
+
+@dataclass(frozen=True)
+class StreamLink(Link):
+    """A stream choice; the type carries `kind`, so labels stay plain."""
 
 
 class YtsProvider(Provider):
@@ -86,21 +101,15 @@ class YtsProvider(Provider):
         else:
             releases = self._torrent_links(page.soup, "#torrents", page.url)
             if not releases:
-                releases = self._stream_fallback(page.soup, page.url)
+                releases = await self._stream_fallback(client, page.soup, page.url)
         if not releases:
             raise ValueError("No download or stream option found on that page.")
 
         selected = await self._choose_release(releases)
-        kind = "stream" if selected.title.startswith("[stream]") else "media"
+        kind = "stream" if isinstance(selected, StreamLink) else "media"
         if kind == "stream":
             console.print("[yellow]This opens a stream page in the player, not a torrent download.[/yellow]")
         return ResolvedLink(selected.url, chosen.title, selected.referer or page.url, kind)
-
-    @staticmethod
-    def _browser_link(page_url: str, label: str) -> Link:
-        """Last-resort fallback: open the site's own player on `#watch`."""
-        return Link(f"[stream] {label} (browser only)",
-                    page_url.split("#", 1)[0] + "#watch", page_url)
 
     @staticmethod
     def _srv_servers(text: str) -> list[dict]:
@@ -121,25 +130,26 @@ class YtsProvider(Provider):
         return servers if isinstance(servers, list) else []
 
     @classmethod
-    def _player_url(cls, text: str, page_url: str,
-                    season: int | None = None,
-                    episode: int | None = None) -> tuple[str, str] | None:
-        """Pick a real player page from the site's server list.
+    def _player_candidates(cls, text: str, page_url: str,
+                           season: int | None = None,
+                           episode: int | None = None) -> list[StreamCandidate]:
+        """Rank standalone embed URLs from the site's server list.
 
-        These are dedicated embed players, not the YTS catalogue page. The
-        `lightserv/tv/...` entry is excluded: it is an iframe handover page that
-        only works when the site's player is its parent. The actual HLS URLs
-        live behind short-lived, IP-bound tokens in the embed players, so a
-        direct media URL cannot be extracted reliably here.
+        The site-host `lightserv/tv/...` entry is an iframe handover page and is
+        excluded, as are unresolved templates and test-only servers. Actual HLS
+        URLs live behind short-lived, IP-bound tokens, so only player pages are
+        returned here.
         """
-        candidates: list[tuple[tuple[int, int, int], str, str]] = []
+        ranked: list[tuple[tuple[int, int, int, int], StreamCandidate]] = []
         own_host = urlsplit(page_url).hostname
-        for server in cls._srv_servers(text):
+        for index, server in enumerate(cls._srv_servers(text)):
             raw = server.get("t") or server.get("u") or ""
             if not isinstance(raw, str) or not raw.startswith("https://"):
                 continue
             if urlsplit(raw).hostname == own_host:
-                continue  # LightServ handover, not a player
+                continue  # LightServ handover, not a standalone player
+            if server.get("test") is True or str(server.get("test")).lower() == "true":
+                continue
             if "{season}" in raw or "{episode}" in raw:
                 if season is None or episode is None:
                     continue
@@ -150,26 +160,92 @@ class YtsProvider(Provider):
             ads = server.get("ads") is True or str(server.get("ads")).lower() == "true"
             rank = (1 if ads else 0,
                     0 if server.get("st") == "ok" else 1,
-                    0 if name == "VidSrc VIP" else 1)
-            candidates.append((rank, name, raw))
-        if not candidates:
+                    0 if name == "VidSrc VIP" else 1,
+                    index)
+            ranked.append((rank, StreamCandidate(name, raw, ads)))
+        ranked.sort(key=lambda item: item[0])
+        return [candidate for _, candidate in ranked]
+
+    @staticmethod
+    def _vidsrc_api(url: str, season: int | None,
+                    episode: int | None) -> str | None:
+        """Vendor-specific metadata endpoint for a VidSrc-family embed."""
+        parts = urlsplit(url)
+        if "vidsrc" not in (parts.hostname or ""):
             return None
-        candidates.sort(key=lambda item: item[0])
-        _, name, url = candidates[0]
-        return name, url
+        match = re.search(r"/(movie|tv)/(\d+)", parts.path)
+        if match is None:
+            return None
+        kind, tmdb = match.groups()
+        api = f"https://data.vidsrc.sh/api.php?type={kind}&tmdb={tmdb}"
+        if kind == "tv" and season is not None and episode is not None:
+            api += f"&season={season}&episode={episode}"
+        return api
 
     @classmethod
-    def _stream_fallback(cls, soup, page_url: str,
-                         season: int | None = None,
-                         episode: int | None = None) -> list[Link]:
-        player = cls._player_url(str(soup), page_url, season, episode)
-        if player:
-            name, url = player
-            return [Link(f"[stream] {name} player (browser only)", url, page_url)]
-        label = "Watch in browser"
-        if season is not None and episode is not None:
-            label = f"S{season:02d}E{episode:02d} — opens the player"
-        return [cls._browser_link(page_url, label)]
+    async def _vidsrc_dead(cls, client: httpx.AsyncClient, candidate: StreamCandidate,
+                           season: int | None, episode: int | None) -> bool:
+        """Return True only when the vendor API positively reports a dead item."""
+        api = cls._vidsrc_api(candidate.url, season, episode)
+        if api is None:
+            return False
+        try:
+            response = await client.get(api)
+            if not response.is_success:
+                return False
+            data = response.json()
+        except (ValueError, httpx.HTTPError):
+            return False
+        status = data.get("status_code") if isinstance(data, dict) else None
+        return status is not None and str(status) != "200"
+
+    @classmethod
+    def _pack_releases(cls, soup, page_url: str) -> list[Release]:
+        """Season/whole-show magnets, shown with the site's original names."""
+        return cls._torrent_links(soup, "#episodes div.fold[id]", page_url)
+
+    @classmethod
+    async def _stream_fallback(cls, client: httpx.AsyncClient, soup, page_url: str,
+                               packs: list[Release] | None = None,
+                               season: int | None = None,
+                               episode: int | None = None) -> list[Link]:
+        """Return a real embed, pack magnets, or an explicit ad-backed opt-in.
+
+        The old whole-page `#watch` link is deliberately gone: it opened the
+        catalogue site with ads instead of a player, and it never hosted a
+        stable direct media URL.
+        """
+        packs = packs or []
+        candidates = cls._player_candidates(str(soup), page_url, season, episode)
+        clean = [candidate for candidate in candidates if not candidate.ads]
+        working: list[StreamCandidate] = []
+        for candidate in clean:
+            if not await cls._vidsrc_dead(client, candidate, season, episode):
+                working.append(candidate)
+        if working:
+            return [StreamLink(working[0].name, working[0].url, page_url)]
+
+        console.print("[yellow]No working ad-free stream was found.[/yellow]")
+        ads = [candidate for candidate in candidates if candidate.ads]
+        if not packs and not ads:
+            raise ValueError("No playable stream is available for this title.")
+        if packs and not ads:
+            return packs
+
+        choices = []
+        if packs:
+            choices.append(Choice(value="packs", name="Use a season/whole-show pack magnet"))
+        choices.append(Choice(value="ads", name="Try other servers (may contain ads)"))
+        choices.append(Choice(value="cancel", name="Cancel"))
+        action = await inquirer.select(
+            message="Which option do you want?", choices=choices).execute_async()
+        if action == "packs" and packs:
+            return packs
+        if action == "ads":
+            links = [StreamLink(candidate.name, candidate.url, page_url)
+                     for candidate in ads]
+            return [await choose_link("Choose another server (may contain ads):", links)]
+        raise ValueError("No playable stream was selected.")
 
     @staticmethod
     def _group_releases(releases: list[Link]) -> dict[str, list[Link]]:
@@ -199,13 +275,13 @@ class YtsProvider(Provider):
 
     async def _series_releases(self, client: httpx.AsyncClient, page,
                                text: str) -> list[Link]:
+        packs = self._pack_releases(page.soup, page.url)
         mode = await inquirer.select(
             message="This is a series. What do you want?",
             choices=[Choice(value="packs", name="Season / whole-show packs"),
                      Choice(value="episodes", name="Individual episodes")],
         ).execute_async()
         if mode == "packs":
-            packs = self._torrent_links(page.soup, "#episodes div.fold[id]", page.url)
             if not packs:
                 raise ValueError("No season or whole-show packs found for this series.")
             return packs
@@ -232,14 +308,20 @@ class YtsProvider(Provider):
                 episode_no = item.get("e")
                 title = item.get("n") or f"Episode {episode_no}"
                 has_file = bool(item.get("f"))
-                flag = "file" if has_file else "watch only"
-                label = f"S{int(number):02d}E{int(episode_no):02d} · {title} [{flag}]"
-                episodes.append(Episode(label, item.get("u", ""), page.url, has_file))
+                available = bool(item.get("a", True))
+                label = f"S{int(number):02d}E{int(episode_no):02d} · {title}"
+                episodes.append(Episode(label, item.get("u", ""), page.url,
+                                        has_file, available))
         if not episodes:
             raise ValueError("No episodes found for this series.")
         chosen = await choose_link("Choose an episode:", episodes)
         if not chosen.url:
             raise ValueError("That episode has no page link.")
+        if not getattr(chosen, "available", True):
+            if not packs:
+                raise ValueError("That episode is not available and no pack magnets were found.")
+            console.print("[yellow]That episode is not available for streaming; offering pack magnets.[/yellow]")
+            return packs
 
         episode_page = await self.scraper.fetch_page(client, chosen.url, page.url)
         if episode_page.soup is None:
@@ -259,13 +341,15 @@ class YtsProvider(Provider):
             ).execute_async()
             watch = action == "watch"
         if watch:
-            return self._stream_fallback(
-                episode_page.soup, episode_page.url, season, episode_no)
+            return await self._stream_fallback(
+                client, episode_page.soup, episode_page.url, packs=packs,
+                season=season, episode=episode_no)
 
         releases = self._torrent_links(episode_page.soup, "#torrents", episode_page.url)
         if not releases:
-            releases = self._stream_fallback(
-                episode_page.soup, episode_page.url, season, episode_no)
+            return await self._stream_fallback(
+                client, episode_page.soup, episode_page.url, packs=packs,
+                season=season, episode=episode_no)
         return releases
 
     @staticmethod

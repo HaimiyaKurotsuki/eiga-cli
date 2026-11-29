@@ -60,13 +60,15 @@ this point.
     episode page `#torrents`; an `[file]` episode then asks Download (magnet) or
     Watch in the embedded player, while `[watch only]` goes straight to it.
 22. Watch-only episodes open a dedicated embed player URL from the page's
-    `srvMixin` server list (preferring the ad-free `VidSrc VIP` embed), explicitly
-    labelled as a stream page, never as a torrent. The YTS catalogue page
-    with `#watch` is only a last resort when no server list is available. The raw
-    `lightserv/tv/...` `data-watch` URL was tried first, but it is an iframe
-    handover page and fails when opened directly. Direct HLS URLs are protected
-    by short-lived, IP-bound tokens inside the embeds, so they cannot be offered
-    as stable links.
+    `srvMixin` server list (preferring the ad-free `VidSrc VIP` embed); the link
+    stays a stream page, never a torrent. A best-effort VidSrc metadata
+    check filters out known-dead embeds; if none survive, the CLI offers pack
+    magnets or an explicit opt-in to ad-backed servers. The YTS catalogue page
+    with `#watch` is no longer used — it opened the site with ads instead of a
+    player. The raw `lightserv/tv/...` `data-watch` URL was tried first, but it is
+    an iframe handover page and fails when opened directly. Direct HLS URLs are
+    protected by short-lived, IP-bound tokens inside the embeds, so they cannot
+    be offered as stable links.
 23. Magnets are never written to `CatalogueCache` because `secure_url()`
     rejects non-HTTPS URLs. Only YTS search results are cached by exact URL.
 24. All three domains (`moviesda`, `isaidub`, `yts`) are required by

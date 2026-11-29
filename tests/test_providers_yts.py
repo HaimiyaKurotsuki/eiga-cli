@@ -123,6 +123,34 @@ EPISODE_WITH_FILE_HTML = f"""
 <section id="torrents"><div>{TORRENT_ROW.replace('PACK', 'FILE')}</div></section>
 """
 
+DEAD_SERVERS = [
+    {"n": "LightServ", "st": "ok", "ads": False,
+     "t": "https://en.ytsrs.bz/lightserv/tv/95479/{season}/{episode}"},
+    {"n": "VidSrc VIP", "st": "ok", "ads": False,
+     "t": "https://embed.vidsrc.si/embed/tv/95479/{season}/{episode}?autoplay=1&ds_lang=en"},
+    {"n": "111movies", "st": "ok", "ads": True,
+     "t": "https://111movies.net/tv/95479/{season}/{episode}"},
+    {"n": "Hidden test", "st": "ok", "ads": True, "test": True,
+     "t": "https://test.example/tv/95479/{season}/{episode}"},
+]
+DEAD_SERVER_JS = "srvMixin(JSON.parse('" + alpine_json_literal(DEAD_SERVERS) + "'))"
+EPISODE_DEAD_SERVER_HTML = f"""
+<div x-data="{{ cs: 1, ce: 1, {DEAD_SERVER_JS} }}"></div>
+<section id="torrents"></section>
+"""
+
+SERIES_UNAVAILABLE_HTML = f"""
+<div x-data="{{
+  sid: 1031, ss: 1, cs: 1, ce: 1,
+  {alpine('seasons', [[1, 'Season 1 · 1 ep']])},
+  {alpine('eps', [{'e': 1, 'n': 'Unavailable', 'a': False, 'f': False,
+                   'u': 'https://en.ytsrs.bz/episodes/jjk-season-1-episode-1'}])}
+}}"></div>
+<section id="episodes">
+  <div id="season-pack-files-1" class="fold">{TORRENT_ROW}</div>
+</section>
+"""
+
 
 def yts_config(directory: str) -> Config:
     root = Path(directory)
@@ -178,6 +206,8 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_watch_only_movie_uses_a_dedicated_player(self):
         def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": "200"})
             if request.url.path == "/search":
                 return httpx.Response(200, text=SEARCH_HTML)
             return httpx.Response(200, text=MOVIE_WATCH_ONLY_HTML)
@@ -229,6 +259,8 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
 
         def handler(request: httpx.Request) -> httpx.Response:
             paths.append(request.url.path)
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": "200"})
             if request.url.path == "/search":
                 return httpx.Response(200, text=SEARCH_HTML)
             if request.url.path == "/series/jujutsu-kaisen-2020":
@@ -248,7 +280,7 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("en.ytsrs.bz", resolved.url)
         self.assertIn("/episodes/jjk-season-1-episode-1", paths)
 
-    async def test_watch_only_episode_without_servers_falls_back_to_site_player(self):
+    async def test_watch_only_episode_without_servers_uses_pack_magnet(self):
         def handler(request: httpx.Request) -> httpx.Response:
             if request.url.path == "/search":
                 return httpx.Response(200, text=SEARCH_HTML)
@@ -262,9 +294,89 @@ class YtsProviderTests(unittest.IsolatedAsyncioTestCase):
                 select.return_value.execute_async = AsyncMock(return_value="episodes")
                 resolved = await self.provider.resolve(
                     client, ProviderRequest(query="jjk", year="2020"))
-        self.assertEqual(
-            "https://en.ytsrs.bz/episodes/jjk-season-1-episode-1#watch", resolved.url)
+        self.assertTrue(resolved.url.startswith("magnet:?xt=urn:btih:PACK"))
+        self.assertNotIn("#watch", resolved.url)
+        self.assertEqual("media", resolved.kind)
+
+    async def test_unavailable_episode_offers_pack_without_opening_episode_page(self):
+        paths = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            paths.append(request.url.path)
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            return httpx.Response(200, text=SERIES_UNAVAILABLE_HTML)
+
+        fuzzy_mock = MagicMock()
+        fuzzy_mock.execute_async = AsyncMock(side_effect=[0, 0])
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy",
+                       return_value=fuzzy_mock) as fuzzy_factory, \
+                 patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(return_value="episodes")
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="jjk", year="2020"))
+        self.assertTrue(resolved.url.startswith("magnet:?xt=urn:btih:PACK"))
+        self.assertNotIn("#watch", resolved.url)
+        self.assertFalse(any(path.startswith("/episodes/") for path in paths))
+        episode_call = next(call for call in fuzzy_factory.call_args_list
+                            if call.kwargs["message"] == "Choose an episode:")
+        self.assertEqual(["S01E01 · Unavailable"],
+                         [choice.name for choice in episode_call.kwargs["choices"]])
+
+    async def test_dead_vidsrc_server_falls_back_to_pack_magnet(self):
+        api_urls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                api_urls.append(str(request.url))
+                return httpx.Response(200, json={"status_code": 404})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            if request.url.path == "/series/jujutsu-kaisen-2020":
+                return httpx.Response(200, text=SERIES_HTML)
+            return httpx.Response(200, text=EPISODE_DEAD_SERVER_HTML)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy", return_value=fuzzy([0, 0])), \
+                 patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(
+                    side_effect=["episodes", "packs"])
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="jjk", year="2020"))
+        self.assertTrue(api_urls)
+        self.assertIn("tmdb=95479", api_urls[0])
+        self.assertTrue(resolved.url.startswith("magnet:?xt=urn:btih:PACK"))
+        self.assertNotIn("#watch", resolved.url)
+
+    async def test_dead_vidsrc_server_can_opt_in_to_advertised_server(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "data.vidsrc.sh":
+                return httpx.Response(200, json={"status_code": 404})
+            if request.url.path == "/search":
+                return httpx.Response(200, text=SEARCH_HTML)
+            if request.url.path == "/series/jujutsu-kaisen-2020":
+                return httpx.Response(200, text=SERIES_HTML)
+            return httpx.Response(200, text=EPISODE_DEAD_SERVER_HTML)
+
+        fuzzy_mock = MagicMock()
+        fuzzy_mock.execute_async = AsyncMock(side_effect=[0, 0, 0])
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch("src.providers.base.inquirer.fuzzy",
+                       return_value=fuzzy_mock) as fuzzy_factory, \
+                 patch("src.providers.yts.provider.inquirer.select") as select:
+                select.return_value.execute_async = AsyncMock(
+                    side_effect=["episodes", "ads"])
+                resolved = await self.provider.resolve(
+                    client, ProviderRequest(query="jjk", year="2020"))
+        self.assertEqual("https://111movies.net/tv/95479/1/1", resolved.url)
         self.assertEqual("stream", resolved.kind)
+        self.assertNotIn("#watch", resolved.url)
+        server_call = next(call for call in fuzzy_factory.call_args_list
+                           if call.kwargs["message"] == "Choose another server (may contain ads):")
+        server_titles = [choice.name for choice in server_call.kwargs["choices"]]
+        self.assertEqual(["111movies"], server_titles)
+        self.assertFalse(any("Hidden test" in title for title in server_titles))
 
     async def test_episode_with_file_returns_standalone_magnet(self):
         def handler(request: httpx.Request) -> httpx.Response:

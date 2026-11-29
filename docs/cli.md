@@ -28,10 +28,14 @@ Source of truth: `src/argparser.py`, `main.py`, `README.md`,
 3. For an individual episode marked `[file]`, pick **Download (magnet)** or
    **Watch in player**. `[watch only]` episodes skip this prompt and go straight
    to the embedded player. Watch mode uses the dedicated embed player from the
-   episode page's server list; Download mode hands the site's raw `magnet:` link
-   to the OS torrent handler.
+   episode page's server list (with a best-effort dead-server check), falling back
+   to pack magnets or an explicit ad-backed server choice; Download mode hands the
+   site's raw `magnet:` link to the OS torrent handler. Unavailable (`a:false`)
+   and streamless episodes offer the pack magnets instead of a `#watch` page.
 4. If several torrent files exist, pick a quality group (with counts) and then a
    release, sorted by seed count.
+
+Picker entries show the site's original titles without added bracketed tags.
 
 ## Validation in `ArgParse.parse()`
 
@@ -98,7 +102,8 @@ player arguments) and `130` (interrupt) → error/interrupt handling in `main()`
 
 There is no companion player executable. `Media` hands the final URL to
 `src/player.play()`, which calls `eiga_player.cli.main()` in-process with
-`--kind media|stream|magnet`. Stream pages keep their `#watch` fragment;
+`--kind media|stream|magnet`. Stream URLs keep their fragment (YTS passes a
+dedicated embed URL, not a `#watch` page);
 Referer/Cookie are passed as dedicated player flags and other headers as
 `--header`. On Termux, aarch64 and Linux hosts without a usable
 GTK/WebKit2/Soup backend the bridge sets `EIGA_NO_WEBVIEW=1`, so the player skips
