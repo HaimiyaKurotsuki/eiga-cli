@@ -62,6 +62,9 @@ added to this repository; the automated tests remain mocked.
   for TLS. All pywebview backends are excluded in browser-only mode.
   `EIGA_PLAYER_WEBVIEW=0` produces the browser-only variant used on Termux and
   aarch64; the spec also auto-detects when native dependencies are missing.
+- `scripts/install_build_deps.py` installs the pinned dependencies for the
+  browser-only CI targets from `pyproject.toml`, skipping `PyGObject` and then
+  installing `eiga-player` with `--no-deps`.
 - `scripts/check_bundle.py` is the offline archive guard: it checks the HLS
   asset, the installed player modules in the PYZ, platform TLS libraries, the
   GNUTLS chain and `WebKit2`/`Soup` typelibs when a native GTK backend is
@@ -85,10 +88,14 @@ added to this repository; the automated tests remain mocked.
   PyInstaller bootloader with Termux clang and runs on a native aarch64 runner
   (no QEMU emulation, which made it ~14x slower). All four build from
   `eiga-cli.spec` and rename `dist/eiga-cli` to the versioned artifact name.
-- Native player dependencies are attempted for `linux-x86_64` (WebKitGTK/GTK
-  headers plus `player-webview`); when unavailable, the spec falls back to the
-  browser-only player automatically. `linux-aarch64` and `termux-aarch64` set
-  `EIGA_PLAYER_WEBVIEW=0` unconditionally. Windows uses WebView2 via pywebview.
+- Linux and Termux use `scripts/install_build_deps.py` to install the runtime
+  requirements and the pinned `eiga-player` without resolving its Linux-only
+  `PyGObject` dependency, which needs cairo/WebKit headers those images lack.
+  Native player dependencies are then attempted for `linux-x86_64` (cairo/GTK/
+  WebKitGTK headers plus `player-webview`); when unavailable, the spec falls
+  back to the browser-only player automatically. `linux-aarch64` and
+  `termux-aarch64` set `EIGA_PLAYER_WEBVIEW=0` unconditionally. Windows uses
+  WebView2 via pywebview.
 - Every artifact is checked inside the environment that built it (so Termux
   and Windows binaries are never executed on a mismatched host): `--help`,
   `--player-version`, `--_yt-dlp --version`, and `scripts/check_bundle.py`.

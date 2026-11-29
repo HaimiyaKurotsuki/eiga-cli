@@ -7,6 +7,7 @@ Python 3.10+ terminal CLI (`main.py` → `src/`). Sources: moviesda (`--tamil`),
 - `src/argparser.py`, `src/config.py`, `src/scraper.py`, `src/media.py` — flags, domains/endpoints, fetching, handoff.
 - `config/config.json` — local domains/endpoints; remote GitHub config supplies **domains only**.
 - `lab/` — experiments and site analysis; `tests/` — offline `httpx.MockTransport` tests.
+- `scripts/` — build helpers: `install_build_deps.py` (browser-only dependency install) and `check_bundle.py` (archive guard).
 
 ## Rules
 - Prove scraping changes in `lab/` first, then port to `src/`.

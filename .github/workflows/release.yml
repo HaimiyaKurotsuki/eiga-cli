@@ -285,13 +285,20 @@ jobs:
               PY=/opt/shared-cpython-3.14/bin/python3.14
               if [ ! -x "$PY" ]; then PY=/opt/shared-cpython-3.13/bin/python3.13; fi
               "$PY" -m pip install --upgrade pip setuptools wheel
-              "$PY" -m pip install . "pyinstaller>=6.21.0"
+              "$PY" -m pip install "pyinstaller>=6.21.0"
+              # Install the pinned player without PyGObject first. PyGObject is
+              # built from source on Linux and needs cairo/WebKit headers; the
+              # core CLI and browser player do not.
+              "$PY" scripts/install_build_deps.py
               if [ "$TARGET" = "linux-x86_64" ]; then
                 # Best effort: a full WebKitGTK stack is not in every manylinux
-                # image. If it cannot be installed the spec omits the native
-                # backend and keeps the browser fallback.
-                yum install -y webkit2gtk4.1-devel gtk3-devel gobject-introspection-devel \
-                  || yum install -y webkit2gtk4.0-devel gtk3-devel gobject-introspection-devel \
+                # image. Install the common headers first, then try either
+                # WebKitGTK generation. If PyGObject still cannot be built, the
+                # spec omits the native backend and keeps the browser fallback.
+                yum install -y cairo-devel glib2-devel libffi-devel gtk3-devel \
+                  gobject-introspection-devel pkgconf-pkg-config || true
+                yum install -y webkit2gtk4.1-devel \
+                  || yum install -y webkit2gtk4.0-devel \
                   || true
                 "$PY" -m pip install ".[player-webview]" || true
               else
@@ -364,12 +371,10 @@ jobs:
               export CFLAGS="-Wno-deprecated-declarations"
               python -m pip install --upgrade pip setuptools wheel
               python -m pip install --no-binary=pyinstaller "pyinstaller>=6.21.0"
-              python -m pip install "beautifulsoup4>=4.15.0" "httpx[http2]>=0.28.1" \
-                "inquirerpy>=0.3.4" "pywebview>=6.2.1" "rich>=15.0.0" \
-                "yt-dlp>=2025.1.1"
-              python -m pip install --no-deps .
-              # Termux has no GTK/WebKitGTK: bundle the player code but force
-              # its browser fallback instead of a native player window.
+              # Termux has no GTK/WebKitGTK: install the same pinned player as
+              # the other targets, but skip PyGObject and force the browser
+              # fallback instead of a native player window.
+              python scripts/install_build_deps.py
               export EIGA_PLAYER_WEBVIEW=0
               python -m PyInstaller --clean --noconfirm eiga-cli.spec
               mv dist/eiga-cli "dist/$BASE_NAME"
