@@ -8,8 +8,10 @@ the workflow cannot drift from the pinned player version.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+from importlib.metadata import requires
 from pathlib import Path
 
 try:
@@ -27,10 +29,29 @@ def main() -> int:
         raise SystemExit(f"Expected exactly one eiga-player requirement, found {len(player)}")
 
     python = sys.executable
+    termux = bool(os.environ.get("PREFIX")) or Path("/data/data/com.termux").exists()
     subprocess.run([python, "-m", "pip", "install", *(dep for dep in deps if dep not in player)],
                    check=True)
-    subprocess.run([python, "-m", "pip", "install", "--no-deps", *player], check=True)
-    subprocess.run([python, "-m", "pip", "install", "--no-deps", "."], check=True)
+    player_install = [python, "-m", "pip", "install", "--no-deps"]
+    if termux:
+        # The player is pure Python; its <3.14 metadata only reflects the
+        # missing libtorrent wheel. Termux skips that engine and uses the OS
+        # torrent handler, so the player itself is still safe to bundle.
+        player_install.append("--ignore-requires-python")
+    subprocess.run(player_install + player, check=True)
+
+    # eiga-player 0.2.3 streams magnets through libtorrent. Install it on every
+    # target with a compatible wheel; Termux has none and keeps the OS fallback.
+    if not termux:
+        torrent = [req for req in (requires("eiga-player") or [])
+                   if req.lower().startswith("libtorrent")]
+        if torrent:
+            subprocess.run([python, "-m", "pip", "install", *torrent], check=True)
+
+    project_install = [python, "-m", "pip", "install", "--no-deps"]
+    if termux:
+        project_install.append("--ignore-requires-python")
+    subprocess.run(project_install + ["."], check=True)
     return 0
 
 

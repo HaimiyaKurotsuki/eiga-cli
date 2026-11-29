@@ -18,10 +18,16 @@ fi
 # Sync dependencies and build using the merged eiga-cli + eiga-player spec.
 # Pass --with-webview on full Linux systems with WebKitGTK/PyGObject installed
 # to include the native player window; other targets use the browser fallback.
+# Termux has no libtorrent wheel; the player falls back to the OS torrent
+# handler there, so skip installing the engine instead of failing the sync.
+SYNC_ARGS=()
+if [[ -n "${PREFIX:-}" ]] || [[ -d /data/data/com.termux ]]; then
+    SYNC_ARGS=(--no-install-package libtorrent)
+fi
 if [[ "${1:-}" == "--with-webview" ]]; then
-    uv sync --extra player-webview
+    uv sync --extra player-webview "${SYNC_ARGS[@]}"
 else
-    uv sync
+    uv sync "${SYNC_ARGS[@]}"
 fi
 echo "Running PyInstaller..."
 uv run pyinstaller --clean --noconfirm eiga-cli.spec

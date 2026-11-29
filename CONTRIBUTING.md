@@ -10,7 +10,7 @@ This guide outlines our development workflow and standards to help you get start
 
 ### Prerequisites
 
-- **Python**: Version `3.10` or higher.
+- **Python**: Version `3.10` to `3.13` (the pinned player's `libtorrent` engine has no 3.14 wheel yet).
 - **Package Manager**: [uv](https://docs.astral.sh/uv/) (recommended) or standard Python `pip` and `venv`.
 - **Git**: Installed and configured.
 - **Optional Tools**:

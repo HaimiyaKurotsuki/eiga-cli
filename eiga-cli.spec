@@ -86,15 +86,33 @@ player_modules = [
     'eiga_player',
     'eiga_player.backends',
     'eiga_player.browser',
+    'eiga_player.browser_page',
     'eiga_player.cli',
     'eiga_player.main',
     'eiga_player.models',
     'eiga_player.preflight',
     'eiga_player.router',
     'eiga_player.webview_player',
+    'eiga_player.torrent',
+    'eiga_player.torrent.config',
+    'eiga_player.torrent.errors',
+    'eiga_player.torrent.reader',
+    'eiga_player.torrent.selection',
+    'eiga_player.torrent.server',
+    'eiga_player.torrent.session',
+    'eiga_player.torrent.stream',
 ]
 player_asset = files("eiga_player").joinpath("assets/hls.min.js")
-hiddenimports = (player_modules + webview_hidden
+
+# eiga-player 0.2.3 streams magnets locally through libtorrent. It is a binary
+# extension imported lazily inside the player, so collect it explicitly. Termux
+# has no compatible wheel; there the player falls back to the OS torrent handler.
+try:
+    libtorrent_datas, libtorrent_binaries, libtorrent_hidden = collect_all('libtorrent')
+except Exception:
+    libtorrent_datas, libtorrent_binaries, libtorrent_hidden = [], [], []
+
+hiddenimports = (player_modules + libtorrent_hidden + webview_hidden
                  + [f'webview.platforms.{p}' for p in sorted(platforms)])
 if not is_windows and webview_enabled:
     hiddenimports.append('gi')
@@ -119,9 +137,9 @@ if not is_windows and webview_enabled:
 a = Analysis(
     ['main.py'],
     pathex=[str(root / 'src')],
-    binaries=webview_binaries,
+    binaries=webview_binaries + libtorrent_binaries,
     datas=[(str(player_asset), 'eiga_player/assets')]
-           + webview_datas + gi_typelib_datas,
+           + webview_datas + libtorrent_datas + gi_typelib_datas,
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -198,7 +216,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=not is_windows,
-    # UPX-compressing python314.dll makes Wine fail to initialize Python DLL.
+    # UPX-compressing the Python DLL makes Wine fail to initialize it.
     upx=not is_windows,
     upx_exclude=[],
     runtime_tmpdir=None,
