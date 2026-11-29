@@ -100,6 +100,11 @@ added to this repository; the automated tests remain mocked.
   `PyGObject` dependency, which needs cairo/WebKit headers those images lack.
   The helper then installs the player's `libtorrent` requirement where a wheel
   exists; Termux skips it and uses the OS torrent handler.
+  The Termux step pins `$PREFIX/etc/apt/sources.list` to the official
+  `packages.termux.dev` repository and exports `TERMUX_PKG_NO_MIRROR_SELECT=1`
+  before `pkg update`. Without this, `pkg` picks a random community mirror; a
+  stale one can make `apt` abort with conflicting `ncurses` versions and fail
+  the Termux job, which skips publishing the release (as happened for v0.6.9).
   Native player dependencies are then attempted for `linux-x86_64` (cairo/GTK/
   WebKitGTK headers plus `player-webview`); when unavailable, the spec falls
   back to the browser-only player automatically. `linux-aarch64` and
