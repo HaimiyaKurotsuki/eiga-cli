@@ -205,7 +205,7 @@ Failures to resolve:
   unchanged and either document the browser fallback or hand off to
   `009-player-stream-fallback-and-webkit.md`. Avoid mixing this into YTS
   scraping changes.
-* Any work inside `/home/karthi/Projects/eiga-player/` requires explicit owner
+* Any work inside `/home/<user>/Projects/eiga-player/` requires explicit owner
   approval or a separate task for another agent. Do not touch that repository
   from this task.
 
@@ -235,7 +235,7 @@ Failures to resolve:
 * `tests/test_providers_yts.py` and new fixtures — lock in new behavior.
 * `src/player.py` / `ResolvedLink` / `Media` only if a retry/candidate-list
   contract is approved.
-* `/home/karthi/Projects/eiga-player/` — **not touched here**; player-side work
+* `/home/<user>/Projects/eiga-player/` — **not touched here**; player-side work
   belongs to `009-player-stream-fallback-and-webkit.md` and needs approval.
 * `docs/providers.md`, `docs/open-questions.md`, `README.md` — document any
   decision change (especially decision 22 and the `#watch` last resort).
@@ -282,5 +282,5 @@ Owner approved Fix 1 + Fix 2 in this repo; no player-repo changes were made.
 ## Out of scope / handoff
 
 Player-side fallback candidates, webview error detection and WebKit triage stay
-in `009-player-stream-fallback-and-webkit.md`. `/home/karthi/Projects/eiga-player/`
+in `009-player-stream-fallback-and-webkit.md`. `/home/<user>/Projects/eiga-player/`
 was inspected read-only and was not modified.

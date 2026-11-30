@@ -4,7 +4,7 @@
 
 ## Objective
 In the separate `eiga-player` repository at
-`/home/karthi/Projects/eiga-player/`, investigate and plan support for stream
+`/home/<user>/Projects/eiga-player/`, investigate and plan support for stream
 candidate fallback/retry and triage the WebKit internal error seen from
 `eiga-cli`. This task is a hand-off for a separate agent; do **not** edit the
 player repository without the owner's explicit approval.
@@ -26,7 +26,7 @@ fixes. Two items cross into the player repo:
 
 ### A. Inspect the current player contract
 
-1. Read `/home/karthi/Projects/eiga-player/` source, focusing on CLI argument
+1. Read `/home/<user>/Projects/eiga-player/` source, focusing on CLI argument
    parsing, `PlayRequest`, stream-page routing, webview/browser fallback, and
    exit codes.
 2. Confirm exactly how `--kind stream`, `--referer`, `--cookies`, and `--header`
@@ -98,7 +98,7 @@ fixes. Two items cross into the player repo:
 ## Implementation record
 
 Owner approved player-repo edits and publishing. Implemented in
-`/home/karthi/Projects/eiga-player/` at commit `d8cfe46`, released as
+`/home/<user>/Projects/eiga-player/` at commit `d8cfe46`, released as
 `eiga-player==0.2.0` (tag `v0.2.0`, PyPI and GitHub releases published).
 
 - `PlayRequest` gained `fallbacks` (deduped, validated, primary excluded) and a
