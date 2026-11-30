@@ -12,11 +12,20 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 uv sync
 uv run pyinstaller --clean --noconfirm eiga-cli.spec
 
+# Reject a broken binary before it reaches the install directory.
+$bin = "dist\eiga-cli.exe"
+if (-not (Test-Path $bin)) { throw "PyInstaller did not produce $bin" }
+python scripts/check_bundle.py $bin "windows-x86_64"
+foreach ($flags in @(@('--help'), @('--player-version'), @('--_yt-dlp', '--version'))) {
+    & $bin @flags | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Binary check failed: $($flags -join ' ')" }
+}
+
 $installDir = "$env:LOCALAPPDATA\Programs\eiga-cli"
 
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 
-Copy-Item "dist\eiga-cli.exe" "$installDir\eiga-cli.exe" -Force
+Copy-Item $bin "$installDir\eiga-cli.exe" -Force
 
 Write-Host "Installed to $installDir" -ForegroundColor Green
 Write-Host ""

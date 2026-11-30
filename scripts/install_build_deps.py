@@ -14,15 +14,21 @@ import sys
 from importlib.metadata import requires
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    subprocess.run([sys.executable, "-m", "pip", "install", "tomli"], check=True)
-    import tomli as tomllib  # type: ignore[no-redef]
+def _tomllib():
+    """Import TOML support without doing network work at module import time."""
+    try:
+        import tomllib
+        return tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        subprocess.run([sys.executable, "-m", "pip", "install", "tomli"], check=True)
+        import tomli as tomllib  # type: ignore[no-redef]
+        return tomllib
 
 
-def main() -> int:
-    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+def main(root: Path | None = None) -> int:
+    root = root or Path.cwd()
+    tomllib = _tomllib()
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     deps = project["dependencies"]
     player = [dep for dep in deps if dep.startswith("eiga-player")]
     if len(player) != 1:

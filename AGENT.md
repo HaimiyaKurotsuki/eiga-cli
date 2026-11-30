@@ -7,7 +7,7 @@ Python 3.10–3.13 terminal CLI (`main.py` → `src/`). Sources: moviesda (`--ta
 - `src/argparser.py`, `src/config.py`, `src/scraper.py`, `src/media.py` — flags, domains/endpoints, fetching, handoff.
 - `config/config.json` — local domains/endpoints; remote GitHub config supplies **domains only**.
 - `lab/` — experiments and site analysis; `tests/` — offline `httpx.MockTransport` tests.
-- `scripts/` — build helpers: `install_build_deps.py` (browser-only dependency install) and `check_bundle.py` (archive guard).
+- `scripts/` — build helpers: `install_build_deps.py` (browser-only dependency install), `bump_version.py` (version/checksum owner), `check_bundle.py` (archive guard), and `verify.py` (one-command offline checks).
 
 ## Rules
 - Prove scraping changes in `lab/` first, then port to `src/`.
@@ -20,6 +20,7 @@ Python 3.10–3.13 terminal CLI (`main.py` → `src/`). Sources: moviesda (`--ta
 - Never cache magnets in `CatalogueCache` (`secure_url()` rejects non-HTTPS).
 - Don't overwrite unrelated uncommitted files (e.g. `pyproject.toml`, `uv.lock`, `.vscode/`, `yes u are correct.md`).
 - Update `README.md`, `docs/`, task notes and test counts when behavior changes.
+- Version updates go through `scripts/bump_version.py --set`; `--check` must pass in CI and locally. A bump resets `PKGBUILD`'s `sha256sums` to `SKIP`; the release workflow pins the verified tag archive hash afterward.
 
 ## Player
 - `eiga-player` is a pinned PyPI dependency (`==0.2.4`); upgrade by bumping the pin and refreshing `uv.lock`, not by vendoring source. `--player-version` reads the installed package version. The player accepts repeatable `--fallback URL` values; stream providers pass ordered alternates so a dead embed can advance before the browser handoff. Since 0.2.4 it detaches playback by default and reports launch status, not final playback result.
@@ -30,8 +31,10 @@ Python 3.10–3.13 terminal CLI (`main.py` → `src/`). Sources: moviesda (`--ta
 
 ## Verify
 ```bash
+.venv/bin/python scripts/verify.py --skip-bundle
 .venv/bin/python -m unittest discover -s tests
 .venv/bin/python -m compileall -q main.py src scripts
+.venv/bin/python scripts/bump_version.py --check
 uv run pyinstaller --clean --noconfirm eiga-cli.spec
 dist/eiga-cli --help && dist/eiga-cli --player-version && dist/eiga-cli --_yt-dlp --version
 .venv/bin/python scripts/check_bundle.py dist/eiga-cli linux-x86_64

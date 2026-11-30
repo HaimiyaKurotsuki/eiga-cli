@@ -108,9 +108,9 @@ this point.
 29. `eiga-player 0.2.3` added local magnet streaming. **Magnet stream** now means
    the player streams the magnet itself, not that it launches the OS torrent
    app. Download remains a torrent-client operation and bypasses the player
-   completely. The standalone builds collect `libtorrent` on Linux and Windows;
-   Termux has no compatible wheel, so its binary skips the engine and falls back
-   to the OS torrent handler for play-mode magnets.
+   completely. The three published binaries collect `libtorrent` on Linux and
+   Windows; Termux has no compatible wheel and is source-install only, so it
+   uses the OS torrent handler for play-mode magnets.
 30. `eiga-player 0.2.4` made detached playback the default. eiga-cli keeps that
    default instead of forcing `--no-detach`: the terminal returns once the
    player launches, while a detached child owns the stream and window and logs

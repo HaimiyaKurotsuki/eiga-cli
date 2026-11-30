@@ -5,6 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
+YELLOW='\033[0;33m'
 NC='\033[0m'
 
 echo "Building eiga-cli binary..."
@@ -31,6 +32,28 @@ else
 fi
 echo "Running PyInstaller..."
 uv run pyinstaller --clean --noconfirm eiga-cli.spec
+
+# Reject a broken binary before it reaches ~/.local/bin.
+BIN="dist/eiga-cli"
+if [ ! -x "$BIN" ]; then
+    echo -e "${RED}Error: PyInstaller did not produce $BIN.${NC}"
+    exit 1
+fi
+case "$(uname -m)" in
+    x86_64|amd64) TARGET="linux-x86_64" ;;
+    aarch64|arm64) TARGET="linux-aarch64" ;;
+    *) TARGET="linux-x86_64" ;;
+esac
+if [[ -n "${PREFIX:-}" ]] || [[ -d /data/data/com.termux ]]; then
+    # Termux has no libtorrent wheel, so the archive guard's libtorrent check
+    # does not apply to this source build.
+    echo -e "${YELLOW}Skipping archive guard on Termux (no libtorrent wheel).${NC}"
+else
+    uv run python scripts/check_bundle.py "$BIN" "$TARGET"
+fi
+"$BIN" --help > /dev/null
+"$BIN" --player-version
+"$BIN" --_yt-dlp --version
 
 # Define install directory
 INSTALL_DIR="$HOME/.local/bin"

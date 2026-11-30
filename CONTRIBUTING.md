@@ -62,11 +62,11 @@ This guide outlines our development workflow and standards to help you get start
 
 ### Branching Strategy
 
-- The default development branch is **`master`**.
-- Always branch off the latest `master` when starting work:
+- The default development branch is **`main`**.
+- Always branch off the latest `main` when starting work:
   ```bash
-  git checkout master
-  git pull origin master
+  git checkout main
+  git pull origin main
   git checkout -b <branch-type>/<short-description>
   ```
 - Use descriptive branch naming prefixes:
@@ -126,15 +126,26 @@ Validate Python syntax across all source and entry files:
 
 - **Using `uv`:**
   ```bash
-  uv run python -m compileall -q main.py src
+  uv run python -m compileall -q main.py src scripts
   ```
 
 - **Using standard Python:**
   ```bash
-  python -m compileall -q main.py src
+  python -m compileall -q main.py src scripts
   ```
 
-### 3. Writing Tests
+### 3. Version Consistency Check
+
+```bash
+python scripts/bump_version.py --check
+```
+
+All three source checks can be run at once with `python scripts/verify.py --skip-bundle`.
+
+CI runs the tests, compilation check and version check on Python 3.10 and 3.13
+for every pull request.
+
+### 4. Writing Tests
 
 - Place new test files in the `tests/` directory prefixed with `test_` (e.g., `tests/test_new_feature.py`).
 - Write self-contained tests using `unittest` or mock responses using `httpx` handlers rather than making live external network requests.
@@ -149,11 +160,12 @@ When you are ready to submit your contribution:
 2. **Sync with upstream**:
    ```bash
    git fetch origin
-   git rebase origin/master
+   git rebase origin/main
    ```
 3. **Verify checks locally**:
    - Ensure `python -m unittest discover -s tests -v` passes.
-   - Ensure `python -m compileall -q main.py src` reports no errors.
+   - Ensure `python -m compileall -q main.py src scripts` reports no errors.
+   - Ensure `python scripts/bump_version.py --check` reports consistent versions.
 4. **Push your branch**:
    ```bash
    git push origin <your-branch-name>
@@ -165,9 +177,10 @@ When you are ready to submit your contribution:
 
 ### PR Checklist
 
-- [ ] Branch is rebased onto the latest `master`.
-- [ ] Code compiles without syntax errors (`python -m compileall -q main.py src`).
+- [ ] Branch is rebased onto the latest `main`.
+- [ ] Code compiles without syntax errors (`python -m compileall -q main.py src scripts`).
 - [ ] All unit tests pass (`python -m unittest discover -s tests -v`).
+- [ ] Version files agree (`python scripts/bump_version.py --check`).
 - [ ] New tests have been added for any new features or bug fixes.
 - [ ] Relevant documentation (e.g., `README.md`) has been updated if flags or behaviors changed.
 

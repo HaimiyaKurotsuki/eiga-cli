@@ -2,6 +2,7 @@ name: Release
 
 # This repository's default branch is `main`. Both branch names are handled,
 # and the bump commit is pushed back to whichever branch triggered the run.
+# Build jobs check out the resulting tag so binaries match the release commit.
 # Commits made by the bot (and [skip ci] commits) do not start a new run.
 on:
   push:
@@ -95,6 +96,10 @@ jobs:
                       "refusing to resume with a mismatched version"
                   )
               new_version, new_tag, bump, resume = current, resume_tag, "resume", "true"
+              # A resume must not paper over files that drifted after the bump.
+              subprocess.run(
+                  [sys.executable, "scripts/bump_version.py", "--check"], check=True
+              )
           else:
               # The commit that triggered this run decides the bump type.
               message = git(["log", "-1", "--pretty=%B"]).lower()
@@ -119,20 +124,12 @@ jobs:
               new_tag = f"v{new_version}"
               resume = "false"
 
-              # Three places in this project carry the version. Fail loudly if
-              # any pattern stops matching instead of releasing an inconsistent
-              # version.
-              def replace(path: str, pattern: str, replacement: str) -> None:
-                  file = Path(path)
-                  text = file.read_text(encoding="utf-8")
-                  updated, count = re.subn(pattern, replacement, text, count=1, flags=re.MULTILINE)
-                  if count != 1 or updated == text:
-                      raise SystemExit(f"Could not update version in {path}; pattern no longer matches")
-                  file.write_text(updated, encoding="utf-8")
-
-              replace("pyproject.toml", r'^(\s*version\s*=\s*")[^"]+(")', rf"\g<1>{new_version}\g<2>")
-              replace("src/config.py", r"eiga-cli/\d+\.\d+\.\d+", f"eiga-cli/{new_version}")
-              replace("PKGBUILD", r"^(pkgver=)[^\s]+", rf"\g<1>{new_version}")
+              # One helper owns every version location (including uv.lock) so
+              # a release cannot ship with a stale lockfile or User-Agent.
+              subprocess.run(
+                  [sys.executable, "scripts/bump_version.py", "--set", new_version],
+                  check=True,
+              )
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"version={new_version}\n")
@@ -151,7 +148,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pyproject.toml src/config.py PKGBUILD
+          git add pyproject.toml src/config.py PKGBUILD uv.lock
           if git diff --cached --quiet; then
             echo "No version changes staged; aborting." >&2
             exit 1
@@ -249,6 +246,11 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          # Build the tagged (or explicitly resumed) commit, not the pre-bump
+          # SHA that originally triggered this run.
+          ref: ${{ inputs.release_commit || needs.version.outputs.tag }}
+          fetch-depth: 0
 
       - name: Resolve binary and artifact names
         shell: bash
@@ -349,6 +351,7 @@ jobs:
       - name: Checkout with tags
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.version.outputs.tag }}
           fetch-depth: 0
 
       - name: Download all three binaries
@@ -356,6 +359,14 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Generate release checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' \
+            | sort | xargs -r sha256sum > SHA256SUMS
 
       - name: Create release and attach binaries
         shell: bash
@@ -373,3 +384,34 @@ jobs:
             --generate-notes \
             --verify-tag \
             release-assets/*
+
+  pkgbuild:
+    name: Pin PKGBUILD source checksum
+    needs: [version, release]
+    if: needs.version.result == 'success' && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Pin verified source archive hash
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v$VERSION.tar.gz"
+          HASH=$(curl -fsSL --retry 3 "$URL" | sha256sum | cut -d' ' -f1)
+          python3 scripts/bump_version.py --pin-checksum "$HASH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PKGBUILD
+          if git diff --cached --quiet; then
+            echo "PKGBUILD checksum already current."
+            exit 0
+          fi
+          git commit -m "chore(pkgbuild): pin v$VERSION source checksum [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

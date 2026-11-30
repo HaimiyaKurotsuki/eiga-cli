@@ -11,6 +11,8 @@ makedepends=('python' 'uv')
 optdepends=('python-gobject: native player window on Linux'
             'webkit2gtk: native player window on Linux')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/HaimiyaKurotsuki/eiga-cli/archive/refs/tags/v$pkgver.tar.gz")
+# Reset to SKIP on version bump; the release workflow pins the verified
+# GitHub source archive hash for the new tag after publishing.
 sha256sums=('SKIP')
 
 build() {

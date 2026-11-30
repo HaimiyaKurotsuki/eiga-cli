@@ -16,3 +16,4 @@
 | DONE | 2026-11-29 | Stream magnets in eiga-player and keep downloads out of it | [012-player-magnet-streaming.md](tasks/012-player-magnet-streaming.md) |
 | DONE | 2026-11-29 | Support eiga-player 0.2.4 detached playback | [013-player-detached-playback.md](tasks/013-player-detached-playback.md) |
 | DONE | 2026-11-30 | Drop the Termux release build | [014-drop-termux-release-build.md](tasks/014-drop-termux-release-build.md) |
+| DONE | 2026-11-30 | Automation preflight and release consistency | [015-automation-preflight.md](tasks/015-automation-preflight.md) |

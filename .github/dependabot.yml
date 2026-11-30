@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # eiga-player is pinned deliberately; review its PR with the usual uv.lock
+  # refresh and player-version checks before merging.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies

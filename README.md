@@ -39,7 +39,7 @@ To build a standalone executable on Linux or Windows, run `uv sync` followed by:
 uv run pyinstaller --clean --noconfirm eiga-cli.spec
 ```
 
-The executable is written to `dist/`. `install.sh` and `install.ps1` build and install it on their respective platforms.
+The executable is written to `dist/`. `install.sh` and `install.ps1` build and install it on their respective platforms; `uninstall.sh` and `uninstall.ps1` remove the installed binary and local build directories.
 
 ## Use
 
@@ -73,15 +73,24 @@ The source websites may change their HTML or links independently of their domain
 
 ## Verify changes
 
+Run all source checks with one command: `python scripts/verify.py --skip-bundle`.
+Without that flag, the script also checks a binary in `dist/` when one exists.
+
+Full local sequence:
+
 ```bash
 python -m unittest discover -s tests -v
 python -m compileall -q main.py src scripts
+python scripts/bump_version.py --check
 uv run pyinstaller --clean --noconfirm eiga-cli.spec
 dist/eiga-cli --help
 dist/eiga-cli --player-version
 dist/eiga-cli --_yt-dlp --version
 python scripts/check_bundle.py dist/eiga-cli linux-x86_64
 ```
+
+Pull requests run the offline suite and the version check on Python 3.10 and
+3.13 through `.github/workflows/ci.yml`.
 
 ## Project docs
 
