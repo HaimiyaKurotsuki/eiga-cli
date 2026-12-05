@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# Lab wrapper for the standalone YTSRS prototype.
-exec "$(dirname "$0")/../.venv/bin/python" "$(dirname "$0")/yts_cli.py" "$@"
