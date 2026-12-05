@@ -12,7 +12,7 @@ from typing import Any
 from .logger import Logger
 from .utils import safe_header_items
 
-USER_AGENT = "eiga-cli/0.8.0"
+USER_AGENT = "eiga-cli/0.8.1"
 
 DEFAULT_CONFIG = {
     "schema_version": 2,
