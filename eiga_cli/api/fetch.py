@@ -3,7 +3,7 @@
 import asyncio
 import html
 import re
-from urllib.parse import parse_qs, unquote, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup

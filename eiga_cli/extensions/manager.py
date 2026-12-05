@@ -455,7 +455,7 @@ def update(
         groups.setdefault(key, []).append(identifier)
 
     records: list[ExtensionRecord] = []
-    for (source, source_type, ref), group_ids in groups.items():
+    for (source, _source_type, ref), group_ids in groups.items():
         source_dir, resolved_type, recorded_source, temporary = _prepare_source(
             source, ref or None
         )

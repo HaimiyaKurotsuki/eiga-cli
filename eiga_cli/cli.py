@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from dataclasses import dataclass
 
 from .version import EMBEDDED_PLAYER_VERSION
@@ -16,8 +15,6 @@ class GlobalArgs:
     extension_info: str | None
     no_extensions: bool
     log_level: str
-    command: str | None
-    command_argv: list[str]
 
 
 def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
@@ -58,8 +55,7 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
         raise SystemExit("error: --play and --download cannot be used together")
     return GlobalArgs(play=play, download=download, extensions_dir=extensions_dir,
                       list_extensions=list_extensions, extension_info=extension_info,
-                      no_extensions=no_extensions, log_level=log_level,
-                      command=None, command_argv=[]), rest
+                      no_extensions=no_extensions, log_level=log_level), rest
 
 
 def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> argparse.ArgumentParser:

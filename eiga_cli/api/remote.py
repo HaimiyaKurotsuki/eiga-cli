@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any, Callable
 
 from ..logger import Logger
@@ -13,6 +12,9 @@ async def fetch_remote_json(ctx, url: str, *, validator: Callable[[Any], Any],
     """Fetch JSON over HTTPS with a per-extension last-known-good cache.
 
     `ctx` is an ExtensionContext; typed loosely to avoid import cycles.
+
+    ``ttl_seconds`` is accepted for API compatibility but not yet enforced; the
+    cached copy is used whenever a fresh fetch fails.
     """
     cache_path = ctx.cache_dir / f"{cache_key}.json"
     try:

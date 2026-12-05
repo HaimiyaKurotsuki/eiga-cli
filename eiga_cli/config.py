@@ -144,7 +144,6 @@ class Config:
         # compatibility aliases used by existing code/tests
         self.download_path = self.core.download_path
         self.headers = self.core.headers
-        self.cache_path = self.core.cache_dir / "config.json"
 
     def extension_settings(self, extension_id: str) -> dict[str, Any]:
         defaults = self.core.extensions.get(extension_id, {})

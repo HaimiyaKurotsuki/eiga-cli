@@ -2,7 +2,7 @@ import unittest
 
 import httpx
 
-from eiga_cli.api import Link, Page, ScrapeError, Scraper
+from eiga_cli.api import Page, ScrapeError, Scraper
 
 
 class ScraperTests(unittest.IsolatedAsyncioTestCase):

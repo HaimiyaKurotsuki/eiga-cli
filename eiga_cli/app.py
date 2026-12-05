@@ -17,7 +17,6 @@ from .extensions.context import ExtensionAccess, ExtensionContext, ExtensionInfo
 from .extensions.registry import ExtensionRegistry
 from .media import Media
 from .player import player_main
-from .version import EMBEDDED_PLAYER_VERSION
 
 console = Console()
 

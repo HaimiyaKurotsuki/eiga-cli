@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..api.errors import ApiMismatchError, ExtensionError, ManifestError
+from ..api.errors import ExtensionError, ManifestError
 from ..logger import Logger
 from ..version import API_VERSION
 from .manifest import ExtensionManifest
@@ -44,10 +44,6 @@ def api_compatible(required: str, actual: str) -> bool:
             ok = ok and _version_tuple(actual) < _version_tuple(upper)
         return ok
     return False
-
-
-# Kept for callers that imported the old private helper.
-_api_compatible = api_compatible
 
 
 def _version_tuple(value: str) -> tuple[int, ...]:
