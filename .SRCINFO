@@ -1,0 +1,20 @@
+pkgbase = eiga-cli-bin
+	pkgdesc = Source-neutral media resolver runtime with external extensions
+	pkgver = 0.8.2
+	pkgrel = 1
+	url = https://github.com/HaimiyaKurotsuki/eiga-cli
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	depends = glibc
+	provides = eiga-cli
+	conflicts = eiga-cli
+	options = !strip
+	source = eiga-cli-0.8.2.tar.gz::https://github.com/HaimiyaKurotsuki/eiga-cli/archive/refs/tags/v0.8.2.tar.gz
+	sha256sums = 3f333b239db27948012871fcdd21f38ea89cea5731db8f8060772e91f5d37fc2
+	source_x86_64 = eiga-cli-bin-0.8.2-x86_64::https://github.com/HaimiyaKurotsuki/eiga-cli/releases/download/v0.8.2/eiga-cli-0.8.2-linux-x86_64
+	sha256sums_x86_64 = 0d8a7e61ded8638f8db30ea7d40580b33d7806dd2bb396a1b2a2971abbb36430
+	source_aarch64 = eiga-cli-bin-0.8.2-aarch64::https://github.com/HaimiyaKurotsuki/eiga-cli/releases/download/v0.8.2/eiga-cli-0.8.2-linux-aarch64
+	sha256sums_aarch64 = f34b30ab29b60848ea4cfd88ace831fe09a3d55d2bd5d56d2663afb98533a17f
+
+pkgname = eiga-cli-bin

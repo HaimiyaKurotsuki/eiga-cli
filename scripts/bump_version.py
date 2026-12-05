@@ -48,8 +48,11 @@ PATTERNS = {
     ),
 }
 
-PKGBUILD_CHECKSUM = r"^sha256sums=\([^\n]*\)"
-CHECKSUM_PLACEHOLDER = "sha256sums=('SKIP')"
+PKGBUILD_CHECKSUMS = {
+    "sha256sums": r"^sha256sums=\([^\n]*\)",
+    "sha256sums_x86_64": r"^sha256sums_x86_64=\([^\n]*\)",
+    "sha256sums_aarch64": r"^sha256sums_aarch64=\([^\n]*\)",
+}
 
 EXTRACTORS = {
     "pyproject.toml": r'^version\s*=\s*"([^"]+)"',
@@ -72,6 +75,20 @@ def current_versions(root: Path = ROOT) -> dict[str, str]:
     return versions
 
 
+def _reset_pkgbuild_checksums(text: str) -> str:
+    """Reset every sha256sums* line in PKGBUILD to SKIP."""
+    updated = text
+    replaced = 0
+    for name, pattern in PKGBUILD_CHECKSUMS.items():
+        updated, count = re.subn(
+            pattern, f"{name}=('SKIP')", updated, count=1, flags=re.MULTILINE
+        )
+        replaced += count
+    if replaced == 0:
+        raise SystemExit("Could not reset sha256sums in PKGBUILD")
+    return updated
+
+
 def set_version(version: str, root: Path = ROOT) -> None:
     """Write ``version`` to every tracked file, failing on unexpected shapes."""
     if VERSION_PATTERN.fullmatch(version) is None:
@@ -87,34 +104,87 @@ def set_version(version: str, root: Path = ROOT) -> None:
         if updated != text:
             path.write_text(updated, encoding="utf-8")
 
-    # A bump invalidates the previous source archive hash. Reset it so a stale
-    # checksum can never be published with a new version; the release job pins
-    # the real hash after the tag exists.
+    # A bump invalidates previous release checksums. Reset them so stale values
+    # can never be published with a new version; the release job pins the real
+    # hashes after the tag exists.
     pkgbuild = root / "PKGBUILD"
     text = pkgbuild.read_text(encoding="utf-8")
-    updated, count = re.subn(
-        PKGBUILD_CHECKSUM, CHECKSUM_PLACEHOLDER, text, count=1, flags=re.MULTILINE
-    )
-    if count != 1:
-        raise SystemExit("Could not reset sha256sums in PKGBUILD")
+    updated = _reset_pkgbuild_checksums(text)
     if updated != text:
         pkgbuild.write_text(updated, encoding="utf-8")
 
 
 def pin_checksum(checksum: str, root: Path = ROOT) -> None:
-    """Write a verified release tarball hash into PKGBUILD."""
+    """Write a verified source-tarball hash into PKGBUILD (legacy/single-hash)."""
     if re.fullmatch(r"[0-9a-f]{64}", checksum) is None:
         raise SystemExit(f"Invalid SHA-256 checksum: {checksum!r}")
     pkgbuild = root / "PKGBUILD"
     text = pkgbuild.read_text(encoding="utf-8")
     updated, count = re.subn(
-        PKGBUILD_CHECKSUM, f"sha256sums=('{checksum}')", text, count=1,
-        flags=re.MULTILINE,
+        PKGBUILD_CHECKSUMS["sha256sums"], f"sha256sums=('{checksum}')", text,
+        count=1, flags=re.MULTILINE,
     )
     if count != 1:
         raise SystemExit("Could not update sha256sums in PKGBUILD")
     if updated != text:
         pkgbuild.write_text(updated, encoding="utf-8")
+
+
+def pin_checksums(
+    *,
+    source: str | None = None,
+    x86_64: str | None = None,
+    aarch64: str | None = None,
+    root: Path = ROOT,
+) -> None:
+    """Write verified release hashes into PKGBUILD (source + per-arch binaries)."""
+    values = {
+        "sha256sums": source,
+        "sha256sums_x86_64": x86_64,
+        "sha256sums_aarch64": aarch64,
+    }
+    pkgbuild = root / "PKGBUILD"
+    text = pkgbuild.read_text(encoding="utf-8")
+    updated = text
+    for name, checksum in values.items():
+        if checksum is None:
+            continue
+        if re.fullmatch(r"[0-9a-f]{64}", checksum) is None:
+            raise SystemExit(f"Invalid SHA-256 checksum for {name}: {checksum!r}")
+        updated, count = re.subn(
+            PKGBUILD_CHECKSUMS[name], f"{name}=('{checksum}')", updated,
+            count=1, flags=re.MULTILINE,
+        )
+        if count != 1:
+            raise SystemExit(f"Could not update {name} in PKGBUILD")
+    if updated != text:
+        pkgbuild.write_text(updated, encoding="utf-8")
+
+
+def pin_checksums_from_file(path: Path, root: Path = ROOT) -> None:
+    """Pin PKGBUILD checksums from a release SHA256SUMS file.
+
+    The file is expected to contain lines like ``<sha256>  <filename>`` for the
+    Linux binary assets. The source tarball hash is left to ``--pin-checksum``
+    or ``--source-sha256`` (the release workflow computes it separately).
+    """
+    checksums = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        digest, name = parts[0].lower(), parts[-1].lstrip("*")
+        if re.fullmatch(r"[0-9a-f]{64}", digest):
+            checksums[name] = digest
+    x86_64 = next((d for n, d in checksums.items() if n.endswith("linux-x86_64")), None)
+    aarch64 = next((d for n, d in checksums.items() if n.endswith("linux-aarch64")), None)
+    if not x86_64 or not aarch64:
+        raise SystemExit(
+            f"Could not find linux-x86_64/linux-aarch64 checksums in {path}")
+    pin_checksums(x86_64=x86_64, aarch64=aarch64, root=root)
 
 
 def check_versions(root: Path = ROOT, *, quiet: bool = False) -> int:
@@ -138,13 +208,22 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--set", metavar="VERSION", help="write VERSION to every tracked file")
     group.add_argument("--check", action="store_true", help="verify all tracked files agree")
     group.add_argument("--pin-checksum", metavar="SHA256",
-                       help="write a verified source checksum to PKGBUILD")
+                       help="write a verified source tarball checksum to PKGBUILD")
+    group.add_argument("--pin-checksums-from", metavar="FILE",
+                       help="pin per-arch binary checksums from a SHA256SUMS file")
+    parser.add_argument("--source-sha256", metavar="SHA256",
+                        help="with --pin-checksums-from: also pin the source tarball checksum")
     args = parser.parse_args(argv)
 
     if args.check:
         return check_versions()
     if args.pin_checksum:
         pin_checksum(args.pin_checksum)
+        return check_versions()
+    if args.pin_checksums_from:
+        pin_checksums_from_file(Path(args.pin_checksums_from))
+        if args.source_sha256:
+            pin_checksum(args.source_sha256)
         return check_versions()
     set_version(args.set)
     return check_versions()

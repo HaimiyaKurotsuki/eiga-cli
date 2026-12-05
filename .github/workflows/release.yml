@@ -262,7 +262,7 @@ jobs:
             release-assets/*
 
   pkgbuild:
-    name: Pin PKGBUILD source checksum
+    name: Pin PKGBUILD checksums
     needs: [version, publish]
     if: needs.version.result == 'success' && needs.publish.result == 'success'
     runs-on: ubuntu-latest
@@ -273,21 +273,23 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
-      - name: Pin verified source archive hash
+      - name: Pin verified release checksums
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v$VERSION.tar.gz"
-          HASH=$(curl -fsSL --retry 3 "$URL" | sha256sum | cut -d' ' -f1)
-          python3 scripts/bump_version.py --pin-checksum "$HASH"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          SRC_URL="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v$VERSION.tar.gz"
+          curl -fsSL --retry 3 "$BASE/SHA256SUMS" -o /tmp/SHA256SUMS
+          SRC_HASH=$(curl -fsSL --retry 3 "$SRC_URL" | sha256sum | cut -d' ' -f1)
+          python3 scripts/bump_version.py --pin-checksums-from /tmp/SHA256SUMS --source-sha256 "$SRC_HASH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add PKGBUILD
           if git diff --cached --quiet; then
-            echo "PKGBUILD checksum already current."
+            echo "PKGBUILD checksums already current."
             exit 0
           fi
-          git commit -m "chore(pkgbuild): pin v$VERSION source checksum [skip ci]"
+          git commit -m "chore(pkgbuild): pin v$VERSION release checksums [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"

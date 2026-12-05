@@ -150,7 +150,7 @@ Behavior:
 
 If `eiga-cli` was installed by a package manager, `self update` does not mutate the install. It prints the manager-specific command, for example:
 
-- AUR/pacman: `sudo pacman -Syu eiga-cli`
+- AUR (prebuilt binary): `yay -S eiga-cli-bin` (or `paru -S eiga-cli-bin`); upgrade with `sudo pacman -Syu eiga-cli-bin`
 - apt/dpkg: `sudo apt install --only-upgrade eiga-cli`
 - Homebrew: `brew upgrade eiga-cli`
 - pipx: `pipx upgrade eiga-cli`

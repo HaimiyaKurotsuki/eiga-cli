@@ -69,7 +69,7 @@ def detect_package_manager(
     if s.startswith("/usr/bin/") or s.startswith("/usr/local/bin/"):
         # pacman/dpkg-managed system path; detect common managers.
         if shutil.which("pacman") and Path("/var/lib/pacman/local").is_dir():
-            return ManagerInfo("pacman", "sudo pacman -Syu eiga-cli", reason=s)
+            return ManagerInfo("pacman", "sudo pacman -Syu eiga-cli-bin", reason=s)
         if shutil.which("dpkg"):
             return ManagerInfo("dpkg", "sudo apt install --only-upgrade eiga-cli", reason=s)
         return ManagerInfo("system", "upgrade eiga-cli with your system package manager", reason=s)
@@ -104,7 +104,7 @@ def detect_package_manager(
 def manager_upgrade_command(manager: str, exe: Path | None = None) -> str:
     name = (manager or "").lower()
     if name == "pacman":
-        return "sudo pacman -Syu eiga-cli"
+        return "sudo pacman -Syu eiga-cli-bin"
     if name in ("dpkg", "apt"):
         return "sudo apt install --only-upgrade eiga-cli"
     if name == "homebrew":
