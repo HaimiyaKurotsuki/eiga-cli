@@ -71,17 +71,17 @@ python scripts\check_bundle.py $bin windows-x86_64
 
 ## 2. CLI source-selection smoke checks
 
-These need network access to the configured sources and legal test titles.
+These need network access to the configured sources/extensions and legal test titles.
 
-- [ ] `--tamil --search <title> --play` reaches the provider, lets you choose a
+- [ ] `eiga-cli moviesda -s <title> --play` reaches the extension, lets you choose a
       release/server, and hands the final link to the embedded player.
-- [ ] `--english --search <title> --play` does the same for isaidub.
-- [ ] `--dubbed --search <title> --play` merges both dubbed sources and hands
+- [ ] `eiga-cli isaidub --english -s <title> --play` does the same for isaidub.
+- [ ] `eiga-cli dubbed -s <title> --play` merges both dubbed sources and hands
       over the chosen link.
-- [ ] `--tamil --latest --play` still works without `--search`.
-- [ ] `--yts --search <title> --play` reaches YTSRS and uses the embedded
+- [ ] `eiga-cli moviesda --latest --play` still works without `--search`.
+- [ ] `eiga-cli yts -s <title> --play` reaches YTSRS and uses the embedded
       player only at the final handoff.
-- [ ] Download remains unchanged: `--tamil --search <title>` still offers the
+- [ ] Download remains unchanged: `eiga-cli moviesda -s <title>` still offers the
       `yt-dlp` / `ffmpeg` / browser choice rather than starting the player.
 
 ## 3. Native player targets: Linux x86_64 and Windows x86_64
@@ -124,7 +124,7 @@ printf '#!/bin/sh\nexit 1\n' > /tmp/eiga-fail/vlc
 printf '#!/bin/sh\nexit 1\n' > /tmp/eiga-fail/mpv
 chmod +x /tmp/eiga-fail/vlc /tmp/eiga-fail/mpv
 EIGA_VLC=/tmp/eiga-fail/vlc EIGA_MPV=/tmp/eiga-fail/mpv \
-  dist/eiga-cli --tamil --search <title> --play
+  dist/eiga-cli moviesda -s <title> --play
 ```
 
 ## 4. Browser-only target: Linux aarch64
@@ -145,7 +145,7 @@ EIGA_VLC=/tmp/eiga-fail/vlc EIGA_MPV=/tmp/eiga-fail/mpv \
 Optional explicit override on any desktop:
 
 ```bash
-EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
+EIGA_NO_WEBVIEW=1 dist/eiga-cli moviesda -s <title> --play
 ```
 
 ## 5. YTS-specific handoff
@@ -183,8 +183,9 @@ EIGA_NO_WEBVIEW=1 dist/eiga-cli --tamil --search <title> --play
 - [ ] A resolved link with a malformed header does not crash the CLI; the
       CR/LF-bearing header is dropped before player args (status-2 handling is
       covered by `tests/test_player.py`).
-- [ ] Remote config outage still falls back to saved/local domains and playback
-      can be started.
+- [ ] An extension's optional remote config outage falls back to its own
+      last-known-good data (or reports a normal extension error) without
+      breaking core startup or playback for other extensions.
 
 ## 7. Sign-off
 

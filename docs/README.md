@@ -1,37 +1,38 @@
-# Documentation index
+# Project docs
 
-These notes describe **the code that is in this repository**, not planned behavior.
-Every factual statement is traceable to a checked-in file; the relevant file is
-named in each document. Owner-confirmed intent is labeled as such. Confirmed
-decisions and the project owner's answers are collected in
-[open-questions.md](open-questions.md).
+Design notes for the current extension-runtime architecture.
 
-Scope: this tree has the provider-based CLI described in
-`task-manager/tasks/001-change-arci.md` (marked DONE), the `--english` support
-from `task-manager/tasks/003-add-english-movies.md` (marked DONE), and the
-`--yts` movie/series magnet provider from
-`task-manager/tasks/004-add-yts-provider.md` (marked DONE), and the embedded
-`eiga-player` merge from `task-manager/tasks/005-add-player.md` and
-`task-manager/tasks/006-merge-player-single-binary.md` (both marked DONE).
-The player is now consumed as pinned PyPI dependency `eiga-player==0.2.4`
-(`task-manager/tasks/007-refactoring-eiga-player.md`); no player source is vendored.
-The download/play magnet split is recorded in
-`task-manager/tasks/012-player-magnet-streaming.md`, and the 0.2.4 detached-playback
-support in `task-manager/tasks/013-player-detached-playback.md`. `pyproject.toml`
-declares version `0.6.8`.
+## Read this first (contributors / AI)
 
-| Document | What it covers |
-| --- | --- |
-| [architecture.md](architecture.md) | Entry point, module map, end-to-end request flow, provider boundary |
-| [cli.md](cli.md) | Flags, validation rules, exit codes, examples |
-| [providers.md](providers.md) | Provider contract, all four providers, resolution steps, magnets and embedded-player streams, language flags |
-| [configuration.md](configuration.md) | Config sources, endpoint templates, refresh/load order, cache paths |
-| [verification.md](verification.md) | Test layout, commands, build/release workflow |
-| [manual-verification.md](manual-verification.md) | Desktop/device checklist for GUI playback and target-specific fallbacks |
-| [open-questions.md](open-questions.md) | Owner-confirmed decisions (no unresolved items) |
+1. [extensions.md](extensions.md) — how extensions load and how core/extension responsibilities split.
+2. [extension-starter.md](extension-starter.md) — **start here to build a new extension** (copy-paste template + step-by-step "hello extension").
+3. [extension-api.md](extension-api.md) — stable SDK surface (`eiga_cli.api`).
+4. [extension-manifest.md](extension-manifest.md) — `eiga-extension.json` schema.
+5. [extension-distribution.md](extension-distribution.md) — installing/updating extensions (no more hand-editing paths).
+6. Real reference extensions: [`eiga-extensions`](https://github.com/HaimiyaKurotsuki/eiga-extensions) (`moviesda` = simplest, `yts` = most complex). Local checkout in this workspace: `/home/karthi/Projects/eiga-extensions`.
 
-User-facing install/usage instructions remain in `README.md`, and contributor
-workflow in `CONTRIBUTING.md`. This directory holds internal design notes.
+## Runtime docs
 
-Convention used here: when code changes, update the matching note in the same
-change; do not record intentions as if they were implemented behavior.
+- [architecture.md](architecture.md) — runtime modules and flow
+- [cli.md](cli.md) — global CLI + extension command model
+- [extensions.md](extensions.md) — using and writing extensions
+- [extension-starter.md](extension-starter.md) — starter template and authoring guide
+- [extension-api.md](extension-api.md) — SDK surface (`eiga_cli.api`)
+- [extension-manifest.md](extension-manifest.md) — manifest schema
+- [extension-distribution.md](extension-distribution.md) — installing, updating and removing extensions
+- [configuration.md](configuration.md) — core config v2
+- [verification.md](verification.md) — offline checks and smoke commands
+- [manual-verification.md](manual-verification.md) — manual playback/build checks (maintainer)
+- [maintainer-live-test-checklist.md](maintainer-live-test-checklist.md) — post-refactor maintainer live checklist (no live tests in automation)
+- [migration.md](migration.md) — old flags/config -> new extension model
+- [release-notes.md](release-notes.md) — release notes draft (breaking changes)
+- [open-questions.md](open-questions.md) — remaining work / decisions
+
+## Historical / legacy
+
+These files are kept for context and do **not** describe current behavior:
+
+- [extension-runtime-refactor-plan.md](extension-runtime-refactor-plan.md) — implemented refactor plan and decision record.
+- [providers.md](providers.md) — legacy "provider" naming; the current unit is an extension.
+
+For the `src/*` import shims, see [migration.md](migration.md#legacy-import-shims) and [`src/README.md`](../src/README.md).

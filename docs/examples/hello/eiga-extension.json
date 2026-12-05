@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "hello",
+  "name": "Hello",
+  "version": "0.1.0",
+  "api": ">=1.0,<2.0",
+  "description": "Minimal hello-world extension (starter template)",
+  "module": "eiga_ext_hello",
+  "entrypoint": "register",
+  "requires": [],
+  "defaults": {
+    "base_url": "https://example.invalid"
+  }
+}

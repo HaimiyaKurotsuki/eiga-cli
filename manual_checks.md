@@ -1,6 +1,9 @@
-> Historical console transcripts. The stream picker labels were later renamed:
-> "Download (magnet)" → "Magnet stream" and "Watch in browser" → "Web stream".
-> Older prompts below show the previous wording.
+> Historical console transcripts from the pre-extension CLI (old `--tamil`,
+> `--english` and `--yts` flags). Current commands are extension subcommands;
+> see [docs/manual-verification.md](docs/manual-verification.md).
+> The stream picker labels were also later renamed: "Download (magnet)" →
+> "Magnet stream" and "Watch in browser" → "Web stream". Older prompts below
+> show the previous wording.
 
  uv run main.py --yts --search "angel"
 ? Select a movie or series: [YTS] Angel (1999) · TV series
