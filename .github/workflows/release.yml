@@ -312,7 +312,7 @@ jobs:
 
       - name: Set up Python (from .python-version) for Windows
         if: matrix.target == 'windows-x86_64'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
