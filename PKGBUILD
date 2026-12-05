@@ -1,6 +1,6 @@
 # Maintainer: Haimiya <349125465+HaimiyaKurotsuki@users.noreply.github.com>
 pkgname=eiga-cli
-pkgver=0.8.1
+pkgver=0.8.2
 pkgrel=1
 pkgdesc="Source-neutral media resolver runtime with external extensions"
 arch=('x86_64')
@@ -13,7 +13,7 @@ optdepends=('python-gobject: native player window on Linux'
 source=("$pkgname-$pkgver.tar.gz::https://github.com/HaimiyaKurotsuki/eiga-cli/archive/refs/tags/v$pkgver.tar.gz")
 # Reset to SKIP on version bump; the release workflow pins the verified
 # GitHub source archive hash for the new tag after publishing.
-sha256sums=('5a9d0ea7ee43b9fae77fdacd2b91c19fe393a7ac520831036c0c4027912581f2')
+sha256sums=('SKIP')
 
 build() {
     cd "$pkgname-$pkgver"
