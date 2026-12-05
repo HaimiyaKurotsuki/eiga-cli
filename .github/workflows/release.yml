@@ -305,6 +305,7 @@ jobs:
               mv dist/eiga-cli "dist/$BASE_NAME"
               test -f "dist/$BASE_NAME"
               "$PY" scripts/check_bundle.py "dist/$BASE_NAME" "$TARGET"
+              "dist/$BASE_NAME" --version
               "dist/$BASE_NAME" --help >/dev/null
               "dist/$BASE_NAME" --player-version
               "dist/$BASE_NAME" --_yt-dlp --version
@@ -327,7 +328,7 @@ jobs:
           if (-not (Test-Path "dist\$($env:BASE_NAME).exe")) { throw "Binary was not produced" }
           $bin = "dist\$($env:BASE_NAME).exe"
           python scripts/check_bundle.py $bin "windows-x86_64"
-          foreach ($flags in @(@('--help'), @('--player-version'), @('--_yt-dlp', '--version'))) {
+          foreach ($flags in @(@('--version'), @('--help'), @('--player-version'), @('--_yt-dlp', '--version'))) {
             & $bin @flags | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Binary check failed: $($flags -join ' ')" }
           }

@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 
-from .version import EMBEDDED_PLAYER_VERSION
+from .version import EMBEDDED_PLAYER_VERSION, __version__
 
 
 @dataclass
@@ -15,6 +15,7 @@ class GlobalArgs:
     extension_info: str | None
     no_extensions: bool
     log_level: str
+    show_version: bool = False
 
 
 def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
@@ -25,6 +26,7 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
     extension_info = None
     no_extensions = False
     log_level = "warning"
+    show_version = False
     rest: list[str] = []
     it = iter(argv)
     for token in it:
@@ -48,6 +50,8 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
             extension_info = next(it, None)
         elif token.startswith("--extension-info="):
             extension_info = token.split("=", 1)[1]
+        elif token in ("-V", "--version"):
+            show_version = True
         else:
             rest.append(token)
     # If both set, prefer explicit play? argparse used mutually exclusive; keep that rule.
@@ -55,7 +59,8 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
         raise SystemExit("error: --play and --download cannot be used together")
     return GlobalArgs(play=play, download=download, extensions_dir=extensions_dir,
                       list_extensions=list_extensions, extension_info=extension_info,
-                      no_extensions=no_extensions, log_level=log_level), rest
+                      no_extensions=no_extensions, log_level=log_level,
+                      show_version=show_version), rest
 
 
 def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> argparse.ArgumentParser:
@@ -64,6 +69,8 @@ def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> arg
         description="Source-neutral runtime for discovering and resolving media via extensions.",
         add_help=True,
     )
+    parser.add_argument("-V", "--version", action="store_true",
+                        help="Show eiga-cli version and install info")
     parser.add_argument("--player-version", action="version",
                         version=f"eiga-player {EMBEDDED_PLAYER_VERSION}",
                         help="Show the version of the embedded eiga-player")
@@ -76,6 +83,7 @@ def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> arg
     parser.add_argument("--log-level", default="warning", choices=["error", "warning", "info", "debug"])
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     sub.add_parser("extensions", help="Install, list, update, or remove extensions")
+    sub.add_parser("self", help="Show install info, check for updates, update, or uninstall")
     for name, help_text, aliases in commands:
         sub.add_parser(name, help=help_text, aliases=list(aliases), add_help=False)
     return parser

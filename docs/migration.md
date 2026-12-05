@@ -72,3 +72,15 @@ Provider-era names with no neutral equivalent (`REMOTE_CONFIG_URL`,
 `eiga_cli.api.fetch_remote_json` and validate extension data in the extension.
 Core code and `main.py` must never import `src.*`; `scripts/verify.py` and CI
 enforce that boundary.
+
+## Managed install layout (0.8.x)
+
+Older `install.sh`/`install.ps1` copied a bare binary into the PATH directory with no install metadata, and updates meant rebuilding from source manually.
+
+The new installers default to the **binary release** channel and write `install.json` so `eiga-cli self update` can verify and swap releases safely. To migrate an existing manual install, rerun the installer once:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HaimiyaKurotsuki/eiga-cli/main/install.sh | bash
+```
+
+See [installation.md](installation.md) for channels, paths, `self update`/`self rollback`, and uninstall.

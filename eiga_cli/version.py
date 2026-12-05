@@ -1,10 +1,15 @@
-"""Version of the PyPI eiga-player package used by eiga-cli.
+"""Version of eiga-cli and the embedded eiga-player package.
 
-The CLI reports the installed package's version, so upgrading ``eiga-player``
-keeps ``--player-version`` accurate without a second edit here.
+``__version__`` is the canonical app version (also tracked by
+``scripts/bump_version.py``). The embedded player version is reported from the
+installed ``eiga-player`` package so upgrades stay accurate.
 """
+
+from __future__ import annotations
+
 from importlib.metadata import PackageNotFoundError, version
 
+__version__ = "0.8.0"
 API_VERSION = "1.0"
 
 try:

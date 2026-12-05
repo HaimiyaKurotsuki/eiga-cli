@@ -34,6 +34,10 @@ package() {
     # Install the compiled binary into the system bin directory
     install -Dm755 "dist/$pkgname" "$pkgdir/usr/bin/$pkgname"
 
+    # Mark as externally managed so `eiga-cli self update` refuses to mutate it.
+    install -dm755 "$pkgdir/usr/share/eiga-cli"
+    printf 'pacman\n' > "$pkgdir/usr/share/eiga-cli/managed-by"
+
     # Install the license and readme
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"

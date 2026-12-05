@@ -39,6 +39,11 @@ def _print_extensions(result) -> None:
         console.print(f"{ext.manifest.id:<9} {status:<9} {commands:<21} {ext.manifest.name}")
 
 
+def _print_version() -> None:
+    from .self_cmd import format_version_line
+    print(format_version_line())
+
+
 def _print_extension_info(result, ext_id: str) -> int:
     for ext in result.extensions:
         if ext.manifest.id == ext_id:
@@ -159,14 +164,20 @@ def main(argv: list[str] | None = None) -> int:
     try:
         config = Config()
 
-        # Built-in extension management commands do not load extension code.
+        # Built-in commands that do not load extension code.
         globals_preview, rest_preview = _extract_globals(argv)
+        if globals_preview.show_version:
+            _print_version()
+            return 0
         if rest_preview and rest_preview[0] == "extensions":
             from .extensions.manager import cli_main as extensions_cli_main
             return extensions_cli_main(
                 rest_preview[1:],
                 _resolve_extensions_dir(config, globals_preview.extensions_dir),
             )
+        if rest_preview and rest_preview[0] == "self":
+            from .self_cmd import cli_main as self_cli_main
+            return self_cli_main(rest_preview[1:])
 
         root = None if globals_preview.no_extensions else _resolve_extensions_dir(
             config, globals_preview.extensions_dir
@@ -179,7 +190,9 @@ def main(argv: list[str] | None = None) -> int:
             # detect command token roughly
             tokens = [a for a in argv if not a.startswith("-")]
             cmd = tokens[0] if tokens else None
-            if cmd is None or load_result.registry.resolve(cmd) is None:
+            if cmd in ("extensions", "self"):
+                pass  # handled above / by command itself
+            elif cmd is None or load_result.registry.resolve(cmd) is None:
                 from .cli import build_global_parser
                 commands = [(spec.name, spec.help, spec.aliases) for spec in load_result.registry.commands.values()]
                 parser = build_global_parser(commands)

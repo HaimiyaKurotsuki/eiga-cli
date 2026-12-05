@@ -63,3 +63,19 @@ jobs:
 
       - name: Check version consistency
         run: uv run python scripts/bump_version.py --check
+
+      - name: CLI smoke
+        run: |
+          uv run eiga-cli --version
+          uv run eiga-cli --help >/dev/null
+          uv run eiga-cli --list-extensions
+          uv run eiga-cli self info
+
+      - name: Installer script smoke (dry-run)
+        run: |
+          bash -n install.sh uninstall.sh
+          bash install.sh --help >/dev/null
+          bash uninstall.sh --help >/dev/null
+          bash install.sh --dry-run --version 0.8.0 --prefix /tmp/eiga-ci-install
+          bash uninstall.sh --dry-run --prefix /tmp/eiga-ci-install
+
