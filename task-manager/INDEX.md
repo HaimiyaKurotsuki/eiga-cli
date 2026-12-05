@@ -8,7 +8,7 @@
 | DONE | 2026-11-28 | Add YTSRS (`--yts`) Provider | [004-add-yts-provider.md](tasks/004-add-yts-provider.md) |
 | DONE | 2026-11-28 | Add dedicated player | [005-add-player.md](tasks/005-add-player.md) |
 | DONE | 2026-11-29 | Merge eiga-player into eiga-cli as one binary | [006-merge-player-single-binary.md](tasks/006-merge-player-single-binary.md) |
-| DONE | 2026-11-29 | Refactor eiga-player access to PyPI package | [007-refactoring-eiga-player.md](tasks/007-refactoring-eiga-player.md) |
+| DONE | 2026-11-29 | Refactoring the eiga-player access | [007-refactoring-eiga-player.md](tasks/007-refactoring-eiga-player.md) |
 | DONE | 2026-11-29 | Fix YTSRS Stream/Player Failures | [008-fix-yts-stream-player-failures.md](tasks/008-fix-yts-stream-player-failures.md) |
 | DONE | 2026-11-29 | Add Player Stream Fallback and WebKit Triage | [009-player-stream-fallback-and-webkit.md](tasks/009-player-stream-fallback-and-webkit.md) |
 | DONE | 2026-11-29 | Offer Watch option for YTSRS movies | [010-movie-watch-option.md](tasks/010-movie-watch-option.md) |
@@ -24,3 +24,4 @@
 | DONE | 2026-12-04 | Core cleanup and deprecation pass | [020-core-cleanup-and-deprecation.md](tasks/020-core-cleanup-and-deprecation.md) |
 | DONE | 2026-12-04 | Extension distribution and install UX | [021-extension-distribution-and-install-ux.md](tasks/021-extension-distribution-and-install-ux.md) |
 | DONE | 2026-12-05 | Post-refactor wrap-up, release notes, and manual/live validation plan | [022-post-refactor-wrapup-and-validation.md](tasks/022-post-refactor-wrapup-and-validation.md) |
+| DONE | 2026-12-06 | Codebase cleanup and organization pass | [023-codebase-cleanup-and-organization.md](tasks/023-codebase-cleanup-and-organization.md) |
