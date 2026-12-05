@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from eiga_cli.app import main
+from support import write_demo_extension
 
 
 class CliRuntimeTests(unittest.TestCase):
@@ -29,21 +30,7 @@ class CliRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             ext_root = root / "exts"
-            demo = ext_root / "demo" / "eiga_ext_demo"
-            demo.mkdir(parents=True)
-            (ext_root / "demo" / "eiga-extension.json").write_text(json.dumps({
-                "schema_version": 1, "id": "demo", "name": "Demo", "version": "0.1.0",
-                "api": ">=1.0,<2.0", "description": "Demo ext", "module": "eiga_ext_demo"
-            }), encoding="utf-8")
-            (demo / "__init__.py").write_text("""
-from eiga_cli.api import MediaRequest, add_search_args
-def configure_parser(p):
-    add_search_args(p)
-async def run(ctx, args):
-    return MediaRequest(url='https://example.invalid/a.mp4', title='Demo')
-def register(registry):
-    registry.add_command(name='demo', help='Demo command', configure=configure_parser, handler=run)
-""", encoding="utf-8")
+            write_demo_extension(ext_root)
             cfg = root / "config.json"
             cfg.write_text(json.dumps({"schema_version": 2, "extensions_dir": str(ext_root)}), encoding="utf-8")
             out = io.StringIO()
@@ -54,27 +41,11 @@ def register(registry):
             self.assertEqual(0, code)
             self.assertIn("demo", out.getvalue())
 
-
-
     def test_command_dispatch_calls_media_process(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             ext_root = root / "exts"
-            demo = ext_root / "demo" / "eiga_ext_demo"
-            demo.mkdir(parents=True)
-            (ext_root / "demo" / "eiga-extension.json").write_text(json.dumps({
-                "schema_version": 1, "id": "demo", "name": "Demo", "version": "0.1.0",
-                "api": ">=1.0,<2.0", "description": "Demo ext", "module": "eiga_ext_demo"
-            }), encoding="utf-8")
-            (demo / "__init__.py").write_text("""
-from eiga_cli.api import MediaRequest, add_search_args
-def configure_parser(p):
-    add_search_args(p)
-async def run(ctx, args):
-    return MediaRequest(url='https://example.invalid/a.mp4', title='Demo', referer='https://example.invalid/')
-def register(registry):
-    registry.add_command(name='demo', help='Demo command', configure=configure_parser, handler=run)
-""", encoding="utf-8")
+            write_demo_extension(ext_root, referer="https://example.invalid/")
             cfg = root / "config.json"
             cfg.write_text(json.dumps({"schema_version": 2, "extensions_dir": str(ext_root)}), encoding="utf-8")
             with patch("eiga_cli.config._default_config_path", return_value=cfg), \

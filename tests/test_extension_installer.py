@@ -1,7 +1,6 @@
 """Offline tests for the built-in extension installer."""
 
 import io
-import itertools
 import json
 import shutil
 import subprocess
@@ -15,38 +14,7 @@ from eiga_cli.api.errors import ExtensionError
 from eiga_cli.app import main
 from eiga_cli.extensions.loader import load_extensions
 from eiga_cli.extensions.manager import install, list_extensions, remove, update
-
-_COUNTER = itertools.count()
-
-
-def _write_extension(root: Path, ext_id: str = "demo", *, version: str = "0.1.0",
-                     api: str = ">=1.0,<2.0", extra: dict | None = None) -> Path:
-    module = f"eiga_ext_{ext_id}_{next(_COUNTER)}"
-    extension = root / ext_id
-    module_dir = extension / module
-    module_dir.mkdir(parents=True)
-    manifest = {
-        "schema_version": 1,
-        "id": ext_id,
-        "name": ext_id.title(),
-        "version": version,
-        "api": api,
-        "description": f"{ext_id} test extension",
-        "module": module,
-    }
-    manifest.update(extra or {})
-    (extension / "eiga-extension.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (module_dir / "__init__.py").write_text(
-        "from eiga_cli.api import MediaRequest\n"
-        "async def run(ctx, args):\n"
-        f"    return MediaRequest(url='https://example.invalid/{ext_id}.mp4', title='{ext_id}')\n"
-        "def configure(parser):\n"
-        "    pass\n"
-        "def register(registry):\n"
-        f"    registry.add_command(name='{ext_id}', help='{ext_id}', configure=configure, handler=run)\n",
-        encoding="utf-8",
-    )
-    return extension
+from support import write_demo_extension
 
 
 def _set_manifest(extension: Path, **changes) -> None:
@@ -60,7 +28,7 @@ class ExtensionInstallTests(unittest.TestCase):
     def test_install_local_directory_is_discoverable(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            source = _write_extension(base / "source")
+            source = write_demo_extension(base / "source")
             target = base / "installed"
             records = install(str(source), target)
             self.assertEqual(["installed"], [record.status for record in records])
@@ -73,8 +41,8 @@ class ExtensionInstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             source = base / "source"
-            _write_extension(source, "alpha")
-            _write_extension(source, "beta")
+            write_demo_extension(source, "alpha")
+            write_demo_extension(source, "beta")
             all_target = base / "all"
             install(str(source), all_target)
             self.assertTrue((all_target / "alpha").is_dir())
@@ -88,7 +56,7 @@ class ExtensionInstallTests(unittest.TestCase):
     def test_install_rejects_incompatible_api(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            source = _write_extension(base / "source", api=">=2.0,<3.0")
+            source = write_demo_extension(base / "source", api=">=2.0,<3.0")
             target = base / "installed"
             with self.assertRaises(ExtensionError) as caught:
                 install(str(source), target)
@@ -99,7 +67,7 @@ class ExtensionInstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             source = base / "source"
-            _write_extension(source, "good")
+            write_demo_extension(source, "good")
             broken = source / "broken"
             broken.mkdir()
             (broken / "eiga-extension.json").write_text("{}", encoding="utf-8")
@@ -112,7 +80,7 @@ class ExtensionInstallTests(unittest.TestCase):
     def test_install_requires_force_to_replace(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            source = _write_extension(base / "source")
+            source = write_demo_extension(base / "source")
             target = base / "installed"
             install(str(source), target)
             _set_manifest(source, version="0.2.0")
@@ -127,7 +95,7 @@ class ExtensionInstallTests(unittest.TestCase):
     def test_update_refreshes_from_recorded_local_source(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            source = _write_extension(base / "source")
+            source = write_demo_extension(base / "source")
             target = base / "installed"
             install(str(source), target)
             _set_manifest(source, version="0.3.0")
@@ -146,8 +114,8 @@ class ExtensionInstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             source = base / "source"
-            _write_extension(source, "alpha")
-            _write_extension(source, "beta")
+            write_demo_extension(source, "alpha")
+            write_demo_extension(source, "beta")
             target = base / "installed"
             install(str(source), target)
             self.assertEqual("alpha", remove(target, "alpha"))
@@ -170,15 +138,15 @@ class ExtensionListTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             target = base / "installed"
-            _write_extension(target, "manual")
+            write_demo_extension(target, "manual")
             broken = target / "broken"
             broken.mkdir()
             (broken / "eiga-extension.json").write_text("{}", encoding="utf-8")
-            source = _write_extension(base / "source", "old")
+            source = write_demo_extension(base / "source", "old")
             install(str(source), target)
             shutil.rmtree(target / "old")
 
-            source_mismatch = _write_extension(base / "other", "future", api=">=2.0,<3.0")
+            source_mismatch = write_demo_extension(base / "other", "future", api=">=2.0,<3.0")
             shutil.copytree(source_mismatch, target / "future")
 
             records = {record.id: record for record in list_extensions(target)}
@@ -209,7 +177,7 @@ class GitInstallTests(unittest.TestCase):
             base = Path(d)
             repo = base / "repo"
             repo.mkdir()
-            _write_extension(repo)
+            write_demo_extension(repo)
             self._git(repo, "init", "-q")
             self._git(repo, "add", ".")
             self._git(repo, "commit", "-qm", "initial")
@@ -230,7 +198,7 @@ class ExtensionCliTests(unittest.TestCase):
     def test_cli_install_list_and_remove(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            source = _write_extension(base / "source")
+            source = write_demo_extension(base / "source")
             target = base / "installed"
             config = base / "config.json"
             config.write_text(json.dumps({"schema_version": 2, "extensions_dir": str(target)}),

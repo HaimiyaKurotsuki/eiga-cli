@@ -7,33 +7,14 @@ from eiga_cli.extensions.loader import load_extensions
 from eiga_cli.extensions.manifest import ExtensionManifest
 from eiga_cli.extensions.registry import ExtensionRegistry
 from eiga_cli.api.errors import ExtensionError, ManifestError
+from support import write_demo_extension
 
 
 class ExtensionLoaderTests(unittest.TestCase):
     def test_loads_valid_extension(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            ext = root / "demo" / "eiga_ext_demo"
-            ext.mkdir(parents=True)
-            (root / "demo" / "eiga-extension.json").write_text(json.dumps({
-                "schema_version": 1,
-                "id": "demo",
-                "name": "Demo",
-                "version": "0.1.0",
-                "api": ">=1.0,<2.0",
-                "description": "Demo",
-                "module": "eiga_ext_demo",
-                "entrypoint": "register",
-            }), encoding="utf-8")
-            (ext / "__init__.py").write_text("""
-from eiga_cli.api import MediaRequest, add_search_args
-def configure_parser(p):
-    add_search_args(p)
-async def run(ctx, args):
-    return MediaRequest(url='https://example.invalid/a.mp4', title='Demo')
-def register(registry):
-    registry.add_command(name='demo', help='Demo', configure=configure_parser, handler=run)
-""", encoding="utf-8")
+            write_demo_extension(root)
             result = load_extensions(root)
             self.assertEqual([e.status for e in result.extensions], ["ok"])
             self.assertIn("demo", result.registry.commands)
@@ -61,19 +42,7 @@ def register(registry):
     def test_api_mismatch_is_reported(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            ext = root / "demo" / "eiga_ext_demo"
-            ext.mkdir(parents=True)
-            (root / "demo" / "eiga-extension.json").write_text(json.dumps({
-                "schema_version": 1,
-                "id": "demo",
-                "name": "Demo",
-                "version": "0.1.0",
-                "api": ">=2.0,<3.0",
-                "description": "Demo",
-                "module": "eiga_ext_demo",
-                "entrypoint": "register",
-            }), encoding="utf-8")
-            (ext / "__init__.py").write_text("def register(registry):\n    pass\n", encoding="utf-8")
+            write_demo_extension(root, api=">=2.0,<3.0")
             result = load_extensions(root)
             self.assertEqual(result.extensions[0].status, "failed")
             self.assertIn("API mismatch", result.extensions[0].error)
