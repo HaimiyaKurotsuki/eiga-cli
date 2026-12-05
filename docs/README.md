@@ -22,4 +22,4 @@ Real reference extensions: [`eiga-extensions`](https://github.com/HaimiyaKurotsu
 
 ## Historical / legacy
 
-Old planning notes and the legacy "provider" naming page were removed; both remain in git history. For old flags/config, see [migration.md](migration.md). For the `src/*` import shims, see [migration.md](migration.md#legacy-import-shims) and [`src/README.md`](../src/README.md).
+Old planning notes and the legacy "provider" naming page were removed; both remain in git history. For old flags/config, see [migration.md](migration.md). For the `src/*` import shims removed in 0.8.0, see [migration.md](migration.md#legacy-import-shims-removed-in-080).

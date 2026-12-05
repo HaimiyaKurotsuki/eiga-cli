@@ -46,7 +46,7 @@ for the next deliberate API break, not for incidental deletion.
 
 - `RequestOptions` — convenience type; never constructed in core, kept for v1.
 - `resolve_all` — documented non-interactive resolution helper.
-- `is_secure_url` — kept until the `src/` shims are removed (0.8.0), then reassessed.
+- `is_secure_url` — kept as part of public v1; reassess at the next deliberate API break.
 - `LatestSelectors` / `Scraper.latest` — public scraper surface.
 - `ApiMismatchError` — raised when an extension's declared API is incompatible.
 - `NoResultsError` — useful SDK error type for extensions.

@@ -1,13 +1,13 @@
-# Release notes draft (extension-runtime refactor)
+# Release notes draft (0.8.0, extension-runtime refactor)
 
-> Draft for the next release after the extension-runtime refactor. Validate live/manual behavior before publishing.
+> Draft for **0.8.0**. Validate live/manual behavior before publishing.
 
 ## Breaking changes
 
 - **Source-specific CLI flags removed from core.** Old flags such as `--tamil`, `--english`, `--dubbed`, `--yts`, and provider-coupled `-s/-y/--latest` top-level usage are no longer part of the core parser. Use extension commands instead (see migration).
 - **Core is source-neutral.** `eiga_cli/` and `config/config.json` contain no site/provider-specific domains, selectors, or endpoints. Source logic lives in extensions.
 - **Config schema is v2.** Core config now uses `schema_version`, `extensions_dir`, `download_path`, `headers`, `cache_ttl_seconds`, and `extensions.<id>`. Old provider keys (`domains`, `endpoints`, `junk_titles`) are ignored by core.
-- **Provider implementations removed from core.** `src/providers/*` provider classes are gone. Legacy `src/*` runtime modules remain as deprecated re-export shims through **0.7.x** and are scheduled for removal in **0.8.0**.
+- **Provider implementations and legacy `src/` shims removed from core.** `src/providers/*` provider classes are gone, and the remaining `src/*` re-export shims were removed in **0.8.0**. Import from `eiga_cli` / `eiga_cli.api` (see the mapping in [migration.md](migration.md#legacy-import-shims-removed-in-080)).
 
 ## Added
 
@@ -39,6 +39,6 @@ See [migration.md](migration.md) and [extension-distribution.md](extension-distr
 ## Compatibility / deprecations
 
 - Supported Python: 3.10–3.13.
-- `src/*` imports are deprecated shims (removal 0.8.0); use `eiga_cli` / `eiga_cli.api`.
-- `src.argparser.ArgParse` exits with a migration hint; `src.providers` has no provider classes.
+- `src/*` imports were removed in 0.8.0; use `eiga_cli` / `eiga_cli.api` (see the [migration mapping](migration.md#legacy-import-shims-removed-in-080)).
+- The old `src.argparser.ArgParse` and `src.providers` shims are gone in 0.8.0 as well.
 - Live/manual playback and real-site verification remain maintainer-run before release.

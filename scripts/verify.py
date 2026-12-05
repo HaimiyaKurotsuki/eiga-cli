@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
 
     run_step("unittest", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
     run_step("compileall", [sys.executable, "-m", "compileall", "-q",
-                            "main.py", "eiga_cli", "src", "scripts"])
+                            "main.py", "eiga_cli", "scripts"])
     run_step("version check", [sys.executable, "scripts/bump_version.py", "--check"])
 
     # Core must stay source-neutral.
@@ -73,8 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(bad))
         raise SystemExit("Core neutrality check failed: site-specific terms found in core/config")
 
-    # The legacy `src.*` package is only a compatibility surface. Core code must
-    # import the `eiga_cli` package directly so the shims can be removed cleanly.
+    # The legacy `src.*` package was removed in 0.8.0. Core must still import
+    # `eiga_cli` directly so stale legacy imports cannot creep back in.
     print("\n==> core import boundary")
     import_pat = re.compile(r"^\s*(?:from|import)\s+src(?:\.|\s|$)")
     boundary_bad = []
@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
                     f"{target.relative_to(ROOT)}:{line_number}:{line}")
     if boundary_bad:
         print("\n".join(boundary_bad))
-        raise SystemExit("Core import boundary failed: core must not import src.*")
+        raise SystemExit("Core import boundary failed: stale legacy src.* import")
 
     if args.skip_bundle:
         return 0

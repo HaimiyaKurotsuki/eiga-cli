@@ -45,7 +45,7 @@ jobs:
         run: uv run python -m unittest discover -s tests -v
 
       - name: Compile source and helper scripts
-        run: uv run python -m compileall -q main.py eiga_cli src scripts
+        run: uv run python -m compileall -q main.py eiga_cli scripts
 
       - name: Core neutrality check
         run: |
@@ -57,7 +57,7 @@ jobs:
       - name: Core import boundary check
         run: |
           if rg -n '^\s*(from|import)\s+src(\.|\b)' eiga_cli main.py; then
-            echo "Core must import eiga_cli directly, not the deprecated src.* shims" >&2
+            echo "Core must import eiga_cli directly; stale legacy src.* imports are not allowed" >&2
             exit 1
           fi
 

@@ -7,7 +7,6 @@ Python 3.10–3.13 source-neutral terminal CLI runtime (`main.py` → `eiga_cli.
 - `eiga_cli/api/` — public extension SDK (types, errors, fetch/crawl/resolve/prompts/cache helpers).
 - `eiga_cli/extensions/` — manifest loading, registry, context, dependency/order handling, and `install/list/update/remove` manager.
 - `config/config.json` — core config v2 (`extensions_dir`, download/headers/cache, per-extension settings). No site domains/endpoints.
-- `src/` — deprecated compatibility shims for older imports (removed in 0.8.0); re-exports only, no logic.
 - `tests/` — offline runtime/SDK tests (`unittest`, mock transports).
 
 ## Rules

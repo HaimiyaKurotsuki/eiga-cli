@@ -8,16 +8,16 @@
 
 This runs:
 - `unittest` discovery (`tests/`)
-- `compileall` for `main.py`, `eiga_cli/`, `src/`, `scripts/`
+- `compileall` for `main.py`, `eiga_cli/`, `scripts/`
 - `scripts/bump_version.py --check`
 - core neutrality check (no site-specific terms in `eiga_cli/` or `config/config.json`)
-- core import boundary check (no `from src.*` / `import src.*` in `eiga_cli/` or `main.py`)
+- core import boundary check (no stale legacy `from src.*` / `import src.*` in `eiga_cli/` or `main.py`)
 
 ## Direct commands
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python -m compileall -q main.py eiga_cli src scripts
+.venv/bin/python -m compileall -q main.py eiga_cli scripts
 .venv/bin/python scripts/bump_version.py --check
 ```
 

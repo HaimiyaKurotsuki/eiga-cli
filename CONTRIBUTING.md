@@ -126,12 +126,12 @@ Validate Python syntax across all source and entry files:
 
 - **Using `uv`:**
   ```bash
-  uv run python -m compileall -q main.py eiga_cli src scripts
+  uv run python -m compileall -q main.py eiga_cli scripts
   ```
 
 - **Using standard Python:**
   ```bash
-  python -m compileall -q main.py eiga_cli src scripts
+  python -m compileall -q main.py eiga_cli scripts
   ```
 
 ### 3. Version Consistency Check
@@ -164,7 +164,7 @@ When you are ready to submit your contribution:
    ```
 3. **Verify checks locally**:
    - Ensure `python -m unittest discover -s tests -v` passes.
-   - Ensure `python -m compileall -q main.py eiga_cli src scripts` reports no errors.
+   - Ensure `python -m compileall -q main.py eiga_cli scripts` reports no errors.
    - Ensure `python scripts/bump_version.py --check` reports consistent versions.
 4. **Push your branch**:
    ```bash
@@ -178,7 +178,7 @@ When you are ready to submit your contribution:
 ### PR Checklist
 
 - [ ] Branch is rebased onto the latest `main`.
-- [ ] Code compiles without syntax errors (`python -m compileall -q main.py eiga_cli src scripts`).
+- [ ] Code compiles without syntax errors (`python -m compileall -q main.py eiga_cli scripts`).
 - [ ] All unit tests pass (`python -m unittest discover -s tests -v`).
 - [ ] Version files agree (`python scripts/bump_version.py --check`).
 - [ ] New tests have been added for any new features or bug fixes.

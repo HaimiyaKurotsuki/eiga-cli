@@ -45,13 +45,16 @@ Put source-specific settings in extension manifests/defaults or `extensions.<id>
 
 See `docs/extensions.md`, `docs/extension-api.md`, and `docs/extension-manifest.md`.
 
-## Legacy import shims
+## Legacy import shims (removed in 0.8.0)
 
-`src/` is a **deprecated compatibility package**, not a second implementation.
-Its modules re-export the current core objects and are scheduled for removal in
-**0.8.0**. New code must import from `eiga_cli` or `eiga_cli.api`.
+The deprecated `src/` compatibility package was **removed in 0.8.0**. Those
+imports now raise `ModuleNotFoundError`; there is no second implementation and
+no re-export layer. New and updated code must import from `eiga_cli` or
+`eiga_cli.api`.
 
-| Legacy import | Current import |
+The old→new mapping below remains useful when migrating an old checkout:
+
+| Legacy import (gone) | Current import |
 |---|---|
 | `src.cache` | `eiga_cli.api.cache` |
 | `src.config` | `eiga_cli.config` |
@@ -62,10 +65,10 @@ Its modules re-export the current core objects and are scheduled for removal in
 | `src.utils` | `eiga_cli.utils` |
 | `src.version` | `eiga_cli.version` |
 
-`src.providers` is an empty deprecated package; there are no provider classes
-left to import. `src.argparser.ArgParse` is also removed and exits with a
-pointer to extension commands. Provider-era names with no neutral equivalent
-(`REMOTE_CONFIG_URL`, `validate_domain`, `validate_domains`) are not
-re-exported; see [`src/README.md`](../src/README.md#names-that-are-gone-not-re-exported)
-for the full list. Core code and `main.py` must never import `src.*`;
-`scripts/verify.py` and CI enforce that boundary.
+`src.providers` never had replacement classes: source logic lives in external
+extensions. `src.argparser.ArgParse` is gone in favor of extension commands.
+Provider-era names with no neutral equivalent (`REMOTE_CONFIG_URL`,
+`validate_domain`, `validate_domains`) were never re-exported; use
+`eiga_cli.api.fetch_remote_json` and validate extension data in the extension.
+Core code and `main.py` must never import `src.*`; `scripts/verify.py` and CI
+enforce that boundary.
