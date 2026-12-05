@@ -18,7 +18,7 @@ except Exception:  # PyInstaller is only required for release builds
 
 SAMPLE_FILES = {
     "pyproject.toml": '[project]\nversion = "1.2.3"\n',
-    "src/config.py": 'headers={"User-Agent": "eiga-cli/1.2.3"}',
+    "eiga_cli/config.py": 'USER_AGENT = "eiga-cli/1.2.3"\n',
     "PKGBUILD": "pkgver=1.2.3\nsha256sums=('SKIP')\n",
     "uv.lock": '[[package]]\nname = "eiga-cli"\nversion = "1.2.3"\n',
 }
@@ -51,7 +51,7 @@ class BumpVersionTests(unittest.TestCase):
             bump_version.set_version("2.0.0", root)
             self.assertEqual(bump_version.check_versions(root, quiet=True), 0)
             self.assertIn('version = "2.0.0"', (root / "pyproject.toml").read_text())
-            self.assertIn("eiga-cli/2.0.0", (root / "src/config.py").read_text())
+            self.assertIn("eiga-cli/2.0.0", (root / "eiga_cli/config.py").read_text())
             self.assertIn("pkgver=2.0.0", (root / "PKGBUILD").read_text())
             self.assertIn('version = "2.0.0"', (root / "uv.lock").read_text())
 

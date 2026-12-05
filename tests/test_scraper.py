@@ -2,14 +2,14 @@ import unittest
 
 import httpx
 
-from src.scraper import Link, Page, ScrapeError, Scraper
+from eiga_cli.api import Link, Page, ScrapeError, Scraper
 
 
 class ScraperTests(unittest.IsolatedAsyncioTestCase):
     async def test_follows_final_host_and_discovers_numeric_pagination(self):
         def handler(request):
             if request.url.host == "start.example":
-                return httpx.Response(302, headers={"Location": "https://catalogue.example/tamil-movies/l/"})
+                return httpx.Response(302, headers={"Location": "https://catalogue.example/catalogue/items/l/"})
             return httpx.Response(200, text="""
                 <div class=f><a href='/leo/'>Leo (2023)</a></div>
                 <div class=pagination><a href='?page=2'>2</a>
@@ -18,7 +18,7 @@ class ScraperTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
             page = await Scraper().fetch_page(client, "https://start.example/list")
         self.assertEqual("https://catalogue.example/leo/", Scraper().entries(page)[0].url)
-        self.assertEqual(["https://catalogue.example/tamil-movies/l/?page=2"], Scraper().pages(page))
+        self.assertEqual(["https://catalogue.example/catalogue/items/l/?page=2"], Scraper().pages(page))
 
     async def test_http_error_is_not_reported_as_empty_results(self):
         async with httpx.AsyncClient(transport=httpx.MockTransport(

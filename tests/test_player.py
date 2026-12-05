@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, call, patch
 
 import eiga_player
 
-from src.player import (
+from eiga_cli.player import (
     EMBEDDED_PLAYER_VERSION,
     browser_only_target,
     build_player_argv,
@@ -66,58 +66,58 @@ class PlayerBridgeTests(unittest.TestCase):
 
     def test_play_forwards_fallback_candidates(self):
         with patch.dict(os.environ, {}, clear=True), \
-             patch("src.player.player_webview_available", return_value=True), \
-             patch("src.player.player_main", return_value=0) as player:
+             patch("eiga_cli.player.player_webview_available", return_value=True), \
+             patch("eiga_cli.player.player_main", return_value=0) as player:
             self.assertTrue(play("https://one.example/embed", "Episode",
                                  kind="stream",
                                  fallbacks=("https://two.example/embed",)))
         self.assertIn("--fallback", player.call_args.args[0])
 
     def test_browser_only_target_detects_aarch64_and_termux(self):
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="aarch64"), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="aarch64"), \
              patch.dict(os.environ, {}, clear=True):
             self.assertTrue(browser_only_target())
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="x86_64"), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="x86_64"), \
              patch.dict(os.environ, {"PREFIX": "/data/data/com.termux/files/usr"}, clear=True):
             self.assertTrue(browser_only_target())
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="x86_64"), \
-             patch("src.player.player_webview_available", return_value=True), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="x86_64"), \
+             patch("eiga_cli.player.player_webview_available", return_value=True), \
              patch.dict(os.environ, {}, clear=True):
             self.assertFalse(browser_only_target())
 
     def test_browser_only_target_when_linux_native_backend_is_unusable(self):
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="x86_64"), \
-             patch("src.player.player_webview_available", return_value=False), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="x86_64"), \
+             patch("eiga_cli.player.player_webview_available", return_value=False), \
              patch.dict(os.environ, {}, clear=True):
             self.assertTrue(browser_only_target())
 
     def test_play_forces_browser_only_mode_on_aarch64(self):
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="aarch64"), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="aarch64"), \
              patch.dict(os.environ, {}, clear=True), \
-             patch("src.player.player_main", return_value=0) as player:
+             patch("eiga_cli.player.player_main", return_value=0) as player:
             self.assertTrue(play("https://cdn.example/f.mp4", "Movie"))
             self.assertEqual("1", os.environ["EIGA_NO_WEBVIEW"])
         argv = player.call_args.args[0]
         self.assertEqual("https://cdn.example/f.mp4", argv[0])
         self.assertEqual("media", argv[-1])
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="aarch64"), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="aarch64"), \
              patch.dict(os.environ, {"EIGA_NO_WEBVIEW": "0"}, clear=True), \
-             patch("src.player.player_main", return_value=0):
+             patch("eiga_cli.player.player_main", return_value=0):
             self.assertTrue(play("https://cdn.example/f.mp4", "Movie"))
             self.assertEqual("1", os.environ["EIGA_NO_WEBVIEW"])
 
     def test_play_forces_browser_only_mode_without_native_backend(self):
-        with patch("src.player.platform.system", return_value="Linux"), \
-             patch("src.player.platform.machine", return_value="x86_64"), \
-             patch("src.player.player_webview_available", return_value=False), \
+        with patch("eiga_cli.player.platform.system", return_value="Linux"), \
+             patch("eiga_cli.player.platform.machine", return_value="x86_64"), \
+             patch("eiga_cli.player.player_webview_available", return_value=False), \
              patch.dict(os.environ, {}, clear=True), \
-             patch("src.player.player_main", return_value=0):
+             patch("eiga_cli.player.player_main", return_value=0):
             self.assertTrue(play("https://cdn.example/f.mp4", "Movie"))
             self.assertEqual("1", os.environ["EIGA_NO_WEBVIEW"])
 
@@ -126,9 +126,9 @@ class PlayerBridgeTests(unittest.TestCase):
         for status, expected in ((0, True), (1, False), (2, False), (130, False)):
             with self.subTest(status=status), \
                  patch.dict(os.environ, {}, clear=True), \
-                 patch("src.player.player_webview_available", return_value=True), \
-                 patch("src.player.player_main", return_value=status), \
-                 patch("src.player.console.print") as printed:
+                 patch("eiga_cli.player.player_webview_available", return_value=True), \
+                 patch("eiga_cli.player.player_main", return_value=status), \
+                 patch("eiga_cli.player.console.print") as printed:
                 self.assertEqual(expected, play(url, "Movie"))
             if status == 0:
                 printed.assert_not_called()

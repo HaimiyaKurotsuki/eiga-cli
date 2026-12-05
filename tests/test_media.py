@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.media import Media
+from eiga_cli.media import Media
 
 
 def options(argv: list[str]) -> dict[str, str]:
@@ -32,7 +32,7 @@ class MediaTests(unittest.TestCase):
                "Sshhh 2026 Epi 04).mp4?htag=a95b81e&etag=1796050186")
         headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://site.example/page",
                    "Cookie": "a=1, b=2"}
-        with patch("src.player.player_main", return_value=0) as player:
+        with patch("eiga_cli.player.player_main", return_value=0) as player:
             media = Media(raw, "Sshhh", headers=headers)
             self.assertTrue(media.stream())
         argv = player.call_args.args[0]
@@ -51,9 +51,9 @@ class MediaTests(unittest.TestCase):
         magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
         media = Media(magnet, "Example")
         self.assertTrue(media.is_magnet)
-        with patch("src.player.player_main", return_value=0) as player, \
-             patch("src.media.webbrowser.open") as browser, \
-             patch("src.media.subprocess.run") as run:
+        with patch("eiga_cli.player.player_main", return_value=0) as player, \
+             patch("eiga_cli.media.webbrowser.open") as browser, \
+             patch("eiga_cli.media.subprocess.run") as run:
             self.assertTrue(media.process(False))
         player.assert_called_once()
         browser.assert_not_called()
@@ -65,9 +65,9 @@ class MediaTests(unittest.TestCase):
     def test_magnet_download_goes_to_the_os_torrent_handler_without_the_player(self):
         magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
         media = Media(magnet, "Example")
-        with patch("src.player.player_main") as player, \
-             patch("src.media.webbrowser.open", return_value=True) as browser, \
-             patch("src.media.subprocess.run") as run:
+        with patch("eiga_cli.player.player_main") as player, \
+             patch("eiga_cli.media.webbrowser.open", return_value=True) as browser, \
+             patch("eiga_cli.media.subprocess.run") as run:
             self.assertTrue(media.process(True))
         player.assert_not_called()
         browser.assert_called_once_with(magnet)
@@ -75,18 +75,18 @@ class MediaTests(unittest.TestCase):
 
     def test_magnet_download_reports_a_missing_torrent_handler(self):
         magnet = "magnet:?xt=urn:btih:ABC123&dn=Example"
-        with patch("src.player.player_main") as player, \
-             patch("src.media.webbrowser.open", return_value=False), \
-             patch("src.media.console.print") as printed:
+        with patch("eiga_cli.player.player_main") as player, \
+             patch("eiga_cli.media.webbrowser.open", return_value=False), \
+             patch("eiga_cli.media.console.print") as printed:
             self.assertFalse(Media(magnet, "Example").download())
         player.assert_not_called()
         self.assertIn(magnet, [call.args[0] for call in printed.call_args_list])
 
     def test_stream_link_uses_stream_kind_without_tool_prompt(self):
-        url = "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24#watch"
-        with patch("src.player.player_main", return_value=0) as player, \
-             patch("src.media.console.input") as prompt, \
-             patch("src.media.subprocess.run") as run:
+        url = "https://embed.example/episodes/one-piece-1999-season-1-episode-24#watch"
+        with patch("eiga_cli.player.player_main", return_value=0) as player, \
+             patch("eiga_cli.media.console.input") as prompt, \
+             patch("eiga_cli.media.subprocess.run") as run:
             self.assertTrue(Media(url, "S01E24", kind="stream").process(True))
         argv = player.call_args.args[0]
         self.assertEqual(url, argv[0])  # the #watch fragment survives
@@ -98,7 +98,7 @@ class MediaTests(unittest.TestCase):
         url = "https://one.example/embed#watch"
         fallbacks = ("https://two.example/embed/#watch", "https://one.example/embed",
                      "https://two.example/embed/#watch", "https://three.example/embed")
-        with patch("src.player.player_main", return_value=0) as player:
+        with patch("eiga_cli.player.player_main", return_value=0) as player:
             media = Media(url, "Episode", kind="stream", fallbacks=fallbacks)
             self.assertTrue(media.process(False))
         self.assertEqual(("https://two.example/embed/#watch",
@@ -110,22 +110,22 @@ class MediaTests(unittest.TestCase):
                           if item == "--fallback"])
 
     def test_ordinary_stream_link_drops_watch_fragment(self):
-        url = "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24#watch"
+        url = "https://embed.example/episodes/one-piece-1999-season-1-episode-24#watch"
         self.assertEqual(
-            "https://en.ytsrs.bz/episodes/one-piece-1999-season-1-episode-24",
+            "https://embed.example/episodes/one-piece-1999-season-1-episode-24",
             Media(url, "S01E24").url)
 
     def test_player_failure_returns_false(self):
-        with patch("src.player.player_main", return_value=1), \
-             patch("src.player.console.print"):
+        with patch("eiga_cli.player.player_main", return_value=1), \
+             patch("eiga_cli.player.console.print"):
             self.assertFalse(Media("https://cdn.example/movie.mp4", "Movie").stream())
 
     def test_download_still_uses_external_yt_dlp_for_media_files(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch("src.media.console.input", return_value="1"), \
-                 patch("src.media.console.print"), \
-                 patch("src.media.shutil.which", return_value="/usr/bin/yt-dlp"), \
-                 patch("src.media.subprocess.run") as run:
+            with patch("eiga_cli.media.console.input", return_value="1"), \
+                 patch("eiga_cli.media.console.print"), \
+                 patch("eiga_cli.media.shutil.which", return_value="/usr/bin/yt-dlp"), \
+                 patch("eiga_cli.media.subprocess.run") as run:
                 media = Media("https://cdn.example/movie.mp4", "Movie", directory)
                 self.assertTrue(media.download())
         argv = run.call_args.args[0]

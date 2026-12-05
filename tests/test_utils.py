@@ -1,6 +1,6 @@
 import unittest
 
-from src.utils import canonical_url, is_secure_url, secure_url
+from eiga_cli.utils import canonical_url, is_secure_url, secure_url
 
 RAW_URL = (
     "https://open.southbytes.xyz/files/Tamil 2026 Movies/Sshhh (2026)/"
