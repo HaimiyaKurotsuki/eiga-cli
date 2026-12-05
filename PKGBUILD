@@ -2,7 +2,7 @@
 pkgname=eiga-cli
 pkgver=0.6.9
 pkgrel=1
-pkgdesc="Browse and play Tamil movies within your terminal"
+pkgdesc="Source-neutral media resolver runtime with external extensions"
 arch=('x86_64')
 url="https://github.com/HaimiyaKurotsuki/eiga-cli"
 license=('MIT')

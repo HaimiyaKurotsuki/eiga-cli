@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,8 +51,43 @@ def main(argv: list[str] | None = None) -> int:
 
     run_step("unittest", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
     run_step("compileall", [sys.executable, "-m", "compileall", "-q",
-                            "main.py", "src", "scripts"])
+                            "main.py", "eiga_cli", "src", "scripts"])
     run_step("version check", [sys.executable, "scripts/bump_version.py", "--check"])
+
+    # Core must stay source-neutral.
+    print("\n==> core neutrality")
+    bad = []
+    pat = re.compile(r"moviesda|isaidub|\byts\b|tamil|dubbed|english", re.I)
+    for rel in ["eiga_cli", "config/config.json"]:
+        target = ROOT / rel
+        files = [target] if target.is_file() else [f for f in target.rglob('*') if f.is_file() and '__pycache__' not in f.parts]
+        for f in files:
+            try:
+                text = f.read_text(encoding='utf-8')
+            except Exception:
+                continue
+            for i, line in enumerate(text.splitlines(), 1):
+                if pat.search(line):
+                    bad.append(f"{f.relative_to(ROOT)}:{i}:{line}")
+    if bad:
+        print("\n".join(bad))
+        raise SystemExit("Core neutrality check failed: site-specific terms found in core/config")
+
+    # The legacy `src.*` package is only a compatibility surface. Core code must
+    # import the `eiga_cli` package directly so the shims can be removed cleanly.
+    print("\n==> core import boundary")
+    import_pat = re.compile(r"^\s*(?:from|import)\s+src(?:\.|\s|$)")
+    boundary_bad = []
+    targets = [ROOT / "main.py", *sorted((ROOT / "eiga_cli").rglob("*.py"))]
+    for target in targets:
+        text = target.read_text(encoding="utf-8")
+        for line_number, line in enumerate(text.splitlines(), 1):
+            if import_pat.match(line):
+                boundary_bad.append(
+                    f"{target.relative_to(ROOT)}:{line_number}:{line}")
+    if boundary_bad:
+        print("\n".join(boundary_bad))
+        raise SystemExit("Core import boundary failed: core must not import src.*")
 
     if args.skip_bundle:
         return 0

@@ -70,4 +70,11 @@ if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
     echo "Add 'export PATH=\"$INSTALL_DIR:\$PATH\"' to your ~/.bashrc or ~/.zshrc"
 fi
 
-echo -e "${GREEN}Installation complete! You can now run 'eiga-cli'.${NC}"
+# Ensure default extensions dir exists (core is source-neutral).
+EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/eiga-cli/extensions"
+mkdir -p "$EXT_DIR"
+echo "Extensions directory: $EXT_DIR"
+echo "Install extensions with: eiga-cli extensions install <path-or-git-url>"
+echo "Or point config at an existing checkout, or set extensions_dir in ~/.config/eiga-cli/config.json."
+
+echo -e "${GREEN}Installation complete! Run 'eiga-cli --list-extensions' after installing extensions.${NC}"

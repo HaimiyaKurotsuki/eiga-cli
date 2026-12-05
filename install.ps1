@@ -27,7 +27,13 @@ New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 
 Copy-Item $bin "$installDir\eiga-cli.exe" -Force
 
+$extDir = Join-Path $env:LOCALAPPDATA "eiga-cli\extensions"
+New-Item -ItemType Directory -Force -Path $extDir | Out-Null
+
 Write-Host "Installed to $installDir" -ForegroundColor Green
+Write-Host "Extensions directory: $extDir"
+Write-Host "Install extensions with: eiga-cli extensions install <path-or-git-url>"
+Write-Host "Or point config at an existing checkout, or set extensions_dir in %APPDATA%\eiga-cli\config.json."
 Write-Host ""
 Write-Host "Add this directory to your PATH:"
 Write-Host $installDir
