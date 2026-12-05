@@ -17,3 +17,10 @@
 | DONE | 2026-11-29 | Support eiga-player 0.2.4 detached playback | [013-player-detached-playback.md](tasks/013-player-detached-playback.md) |
 | DONE | 2026-11-30 | Drop the Termux release build | [014-drop-termux-release-build.md](tasks/014-drop-termux-release-build.md) |
 | DONE | 2026-11-30 | Automation preflight and release consistency | [015-automation-preflight.md](tasks/015-automation-preflight.md) |
+| TODO | 2026-11-30 | Prebuilt catalogue index for fast moviesda/isaidub search | [016-prebuilt-catalogue-index.md](tasks/016-prebuilt-catalogue-index.md) |
+| DONE | 2026-12-04 | Port provider regression tests to eiga-extensions | [017-port-extension-regression-tests.md](tasks/017-port-extension-regression-tests.md) |
+| DONE | 2026-12-04 | Refactor extension code structure for readability | [018-refactor-extension-code-structure.md](tasks/018-refactor-extension-code-structure.md) |
+| DONE | 2026-12-04 | Add extension starter template and authoring guide | [019-extension-starter-and-authoring-docs.md](tasks/019-extension-starter-and-authoring-docs.md) |
+| DONE | 2026-12-04 | Core cleanup and deprecation pass | [020-core-cleanup-and-deprecation.md](tasks/020-core-cleanup-and-deprecation.md) |
+| DONE | 2026-12-04 | Extension distribution and install UX | [021-extension-distribution-and-install-ux.md](tasks/021-extension-distribution-and-install-ux.md) |
+| DONE | 2026-12-05 | Post-refactor wrap-up, release notes, and manual/live validation plan | [022-post-refactor-wrapup-and-validation.md](tasks/022-post-refactor-wrapup-and-validation.md) |
