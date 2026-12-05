@@ -3,7 +3,7 @@ requires = ["setuptools>=82"]
 build-backend = "setuptools.build_meta"
 
 [project.scripts]
-eiga-cli = "main:main"
+eiga-cli = "eiga_cli.app:main"
 [project]
 name = "eiga-cli"
 version = "0.6.9"
@@ -35,7 +35,9 @@ player-webview = [
 py-modules = ["main"]
 
 [tool.setuptools.packages.find]
-include = ["src*"]
+# `src*` is a deprecated compatibility surface for pre-0.7 imports. Keep it in
+# the distribution through 0.7.x, then remove it in 0.8.0 (see src/README.md).
+include = ["eiga_cli*", "src*"]
 
 [dependency-groups]
 dev = [

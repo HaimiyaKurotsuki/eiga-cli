@@ -1,14 +1,6 @@
-"""Version of the PyPI eiga-player package used by eiga-cli.
+"""Deprecated shim -> :mod:`eiga_cli.version` (removed in 0.8.0)."""
 
-The CLI reports the installed package's version, so upgrading ``eiga-player``
-keeps ``--player-version`` accurate without a second edit here.
-"""
-from importlib.metadata import PackageNotFoundError, version
+from eiga_cli.version import *  # noqa: F401,F403
+from eiga_cli.version import API_VERSION, EMBEDDED_PLAYER_VERSION
 
-try:
-    from eiga_player import __version__ as EMBEDDED_PLAYER_VERSION
-except (ImportError, AttributeError):
-    try:
-        EMBEDDED_PLAYER_VERSION = version("eiga-player")
-    except PackageNotFoundError:
-        EMBEDDED_PLAYER_VERSION = "unknown"
+__all__ = ["API_VERSION", "EMBEDDED_PLAYER_VERSION"]

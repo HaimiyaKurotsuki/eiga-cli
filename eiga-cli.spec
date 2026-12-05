@@ -137,7 +137,7 @@ if not is_windows and webview_enabled:
 
 a = Analysis(
     ['main.py'],
-    pathex=[str(root / 'src')],
+    pathex=[str(root)],
     binaries=webview_binaries + libtorrent_binaries,
     datas=[(str(player_asset), 'eiga_player/assets')]
            + webview_datas + libtorrent_datas + gi_typelib_datas,
