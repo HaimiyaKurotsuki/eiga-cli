@@ -25,6 +25,7 @@ class ExtensionRegistry:
         self.commands: dict[str, CommandSpec] = {}
         self.aliases: dict[str, str] = {}
         self.by_extension: dict[str, list[CommandSpec]] = {}
+        self.manifests: dict[str, Any] = {}
 
     def add_command(self, *, name: str, help: str, configure, handler,
                     aliases: tuple[str, ...] | list[str] = (), description: str = "") -> None:

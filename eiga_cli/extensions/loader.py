@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..api.errors import ExtensionError, ManifestError
+from ..api.errors import ApiMismatchError, ExtensionError, ManifestError
 from ..logger import Logger
 from ..version import API_VERSION
 from .manifest import ExtensionManifest
@@ -110,6 +110,7 @@ def load_extensions(root: Path | None) -> ExtensionLoadResult:
         manifests.append(manifest)
 
     by_id = {m.id: m for m in manifests}
+    registry.manifests = dict(by_id)
     ordered: list[ExtensionManifest] = []
     state: dict[str, str] = {}
 
@@ -154,8 +155,12 @@ def load_extensions(root: Path | None) -> ExtensionLoadResult:
         if manifest.id in blocked:
             continue
         if not api_compatible(manifest.api, API_VERSION):
+            # Reported, not raised: one incompatible extension must not abort the load.
+            mismatch = ApiMismatchError(
+                f"API mismatch: extension requires {manifest.api}, core provides {API_VERSION}"
+            )
             result.extensions.append(LoadedExtension(manifest, status="failed",
-                                     error=f"API mismatch: extension requires {manifest.api}, core provides {API_VERSION}"))
+                                     error=str(mismatch)))
             continue
         try:
             module = importlib.import_module(manifest.module)

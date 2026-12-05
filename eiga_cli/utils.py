@@ -1,8 +1,26 @@
 """Small source-independent validation helpers."""
 
 import re
-import httpx
+from typing import Any
 from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+
+def safe_header_items(headers: Any) -> list[tuple[str, str]]:
+    """Return header pairs that are safe to forward to a player/subprocess.
+
+    Non-string keys/values and values containing CR/LF are dropped so headers
+    can never smuggle extra lines into a command or HTTP request.
+    """
+    if not isinstance(headers, dict):
+        return []
+    return [
+        (key, value)
+        for key, value in headers.items()
+        if isinstance(key, str) and isinstance(value, str)
+        and "\r" not in key + value and "\n" not in key + value
+    ]
 
 
 def canonical_url(value: str) -> str | None:

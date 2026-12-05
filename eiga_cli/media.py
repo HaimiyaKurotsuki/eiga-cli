@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from rich.console import Console
 
 from . import player as player_bridge
-from .utils import canonical_url
+from .utils import canonical_url, safe_header_items
 
 console = Console()
 
@@ -92,8 +92,7 @@ class Media:
         return path
 
     def _header_lines(self) -> list[str]:
-        return [f"{key}: {value}" for key, value in self.headers.items()
-                if "\r" not in key + value and "\n" not in key + value]
+        return [f"{key}: {value}" for key, value in safe_header_items(self.headers)]
 
     def _play(self, kind: str) -> bool:
         """Hand the final link to the embedded player, which routes by kind."""

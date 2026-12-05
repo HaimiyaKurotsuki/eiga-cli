@@ -17,6 +17,7 @@ from .extensions.context import ExtensionAccess, ExtensionContext, ExtensionInfo
 from .extensions.registry import ExtensionRegistry
 from .media import Media
 from .player import player_main
+from .utils import safe_header_items
 
 console = Console()
 
@@ -85,7 +86,7 @@ def _build_command_parser(registry: ExtensionRegistry, command_name: str):
 async def _run_command(config: Config, registry: ExtensionRegistry, modules: dict, spec, args, download: bool) -> int:
     # Merge extension defaults (manifest) with config overrides.
     settings = config.extension_settings(spec.extension_id)
-    manifest = registry.manifests.get(spec.extension_id) if hasattr(registry, "manifests") else None
+    manifest = registry.manifests.get(spec.extension_id)
     if manifest is None:
         raise ExtensionError(f"Extension metadata missing for {spec.extension_id}")
     merged = dict(manifest.defaults)
@@ -94,11 +95,8 @@ async def _run_command(config: Config, registry: ExtensionRegistry, modules: dic
                              api=manifest.api, description=manifest.description,
                              path=manifest.path or Path("."), manifest=manifest)
     headers = dict(config.headers)
-    ext_headers = merged.get("headers")
-    if isinstance(ext_headers, dict):
-        for key, value in ext_headers.items():
-            if isinstance(key, str) and isinstance(value, str) and "\r" not in key + value and "\n" not in key + value:
-                headers[key] = value
+    for key, value in safe_header_items(merged.get("headers")):
+        headers[key] = value
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=30, headers=headers) as client:
         from .api.cache import CatalogueCache
@@ -129,9 +127,8 @@ async def _run_command(config: Config, registry: ExtensionRegistry, modules: dic
 
         # Assemble headers/cookies for the final URL.
         final_headers = dict(headers)
-        for key, value in (result.headers or {}).items():
-            if isinstance(key, str) and isinstance(value, str) and "\r" not in key + value and "\n" not in key + value:
-                final_headers[key] = value
+        for key, value in safe_header_items(result.headers):
+            final_headers[key] = value
         if result.referer:
             final_headers["Referer"] = result.referer
         cookie_request = Request(result.url)
@@ -160,20 +157,6 @@ def main(argv: list[str] | None = None) -> int:
         return player_main(argv)
 
     try:
-        # Pre-scan for extensions dir / no-extensions / list / info without loading command handlers yet.
-        # Also need to know if command exists for help.
-        # First pass: extract globals and find command token.
-        # We do a lightweight scan.
-        extensions_dir_override = None
-        no_extensions = False
-        for i, token in enumerate(argv):
-            if token == "--extensions-dir" and i + 1 < len(argv):
-                extensions_dir_override = argv[i + 1]
-            elif token.startswith("--extensions-dir="):
-                extensions_dir_override = token.split("=", 1)[1]
-            elif token == "--no-extensions":
-                no_extensions = True
-
         config = Config()
 
         # Built-in extension management commands do not load extension code.
@@ -185,10 +168,10 @@ def main(argv: list[str] | None = None) -> int:
                 _resolve_extensions_dir(config, globals_preview.extensions_dir),
             )
 
-        root = None if no_extensions else _resolve_extensions_dir(config, extensions_dir_override)
+        root = None if globals_preview.no_extensions else _resolve_extensions_dir(
+            config, globals_preview.extensions_dir
+        )
         load_result = load_extensions(root)
-        # attach manifests for context building
-        load_result.registry.manifests = {ext.manifest.id: ext.manifest for ext in load_result.extensions}
 
         # --help with no command: print custom help including dynamic commands.
         if ("--help" in argv or "-h" in argv):

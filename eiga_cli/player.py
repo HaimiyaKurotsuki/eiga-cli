@@ -10,6 +10,7 @@ from eiga_player.cli import main as player_main
 from eiga_player.webview_player import webview_available as player_webview_available
 from rich.console import Console
 
+from .utils import safe_header_items
 from .version import EMBEDDED_PLAYER_VERSION
 
 console = Console()
@@ -34,11 +35,7 @@ def build_player_argv(url: str, title: str | None = None,
     argv = [url, "--title", title or "Movie"]
     referer = ""
     cookies = ""
-    for key, value in (headers or {}).items():
-        if not isinstance(key, str) or not isinstance(value, str):
-            continue
-        if "\r" in key + value or "\n" in key + value:
-            continue
+    for key, value in safe_header_items(headers):
         name = key.casefold()
         if name == "referer":
             referer = value

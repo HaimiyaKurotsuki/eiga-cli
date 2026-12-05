@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ..api.errors import EigaError, ExtensionError, ManifestError
+from ..api.errors import ApiMismatchError, EigaError, ExtensionError, ManifestError
 from ..version import API_VERSION
 from .loader import api_compatible, discover_extension_dirs
 from .manifest import ExtensionManifest, ID_RE
@@ -212,7 +212,7 @@ def _validate_api(manifests: list[ExtensionManifest]) -> None:
         if not api_compatible(manifest.api, API_VERSION)
     ]
     if incompatible:
-        raise ExtensionError(
+        raise ApiMismatchError(
             "Cannot install extension(s) with an incompatible API:\n  "
             + "\n  ".join(incompatible)
             + "\nUpgrade eiga-cli or install a compatible extension release."

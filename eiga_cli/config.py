@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .logger import Logger
+from .utils import safe_header_items
 
 USER_AGENT = "eiga-cli/0.6.9"
 
@@ -69,9 +70,7 @@ class CoreConfig:
 def _clean_headers(value: Any) -> dict[str, str]:
     if not isinstance(value, dict):
         return dict(DEFAULT_CONFIG["headers"])
-    headers = {str(key): val for key, val in value.items()
-               if isinstance(key, str) and isinstance(val, str)
-               and "\r" not in key + val and "\n" not in key + val}
+    headers = dict(safe_header_items(value))
     return headers or dict(DEFAULT_CONFIG["headers"])
 
 
