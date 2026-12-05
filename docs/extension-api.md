@@ -37,3 +37,19 @@ Handlers receive `ctx` and `args`:
 - Return `MediaRequest`; do not call player/download tools directly.
 - Use HTTPS URLs.
 - Keep selectors/site rules in the extension, not core.
+
+## Intentionally kept for API v1
+
+These names are part of the stable `eiga_cli.api` surface even when this repo
+does not call them. Do not remove them in a cleanup pass; they are candidates
+for the next deliberate API break, not for incidental deletion.
+
+- `RequestOptions` — convenience type; never constructed in core, kept for v1.
+- `resolve_all` — documented non-interactive resolution helper.
+- `is_secure_url` — kept until the `src/` shims are removed (0.8.0), then reassessed.
+- `LatestSelectors` / `Scraper.latest` — public scraper surface.
+- `ApiMismatchError` — raised when an extension's declared API is incompatible.
+- `NoResultsError` — useful SDK error type for extensions.
+
+`fetch_remote_json(...)` accepts `ttl_seconds` for API compatibility but does not
+enforce it yet; callers should not rely on expiry.
