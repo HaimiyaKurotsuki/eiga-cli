@@ -8,7 +8,23 @@ Source-neutral terminal runtime for discovering and resolving media via extensio
 
 Python 3.10 to 3.13 is required (the pinned player's libtorrent engine has no Python 3.14 wheel yet).
 
-From a checkout:
+Linux/macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HaimiyaKurotsuki/eiga-cli/main/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/HaimiyaKurotsuki/eiga-cli/main/install.ps1 | iex
+```
+
+The default binary channel supports Linux x86_64/aarch64 and Windows x86_64. macOS and Termux install from source (`--channel source`; macOS auto-selects it).
+
+For source installs, version pinning, installer flags, install paths, `self update`/`self uninstall`, package-manager notes, and troubleshooting, see [docs/installation.md](docs/installation.md).
+
+### Development from a checkout
 
 ```bash
 git clone https://github.com/HaimiyaKurotsuki/eiga-cli.git
@@ -17,23 +33,9 @@ python -m pip install .
 eiga-cli --help
 ```
 
-With [uv](https://docs.astral.sh/uv/):
+With [uv](https://docs.astral.sh/uv/): `uv sync` then `uv run eiga-cli --help`. For the native player window on Linux desktops, use `uv sync --extra player-webview`; plain `uv sync` may fall back to the browser player.
 
-```bash
-uv sync
-uv run eiga-cli --help
-```
-
-For the native player window on Linux desktops, install PyGObject into the `uv` venv with `uv sync --extra player-webview`k; plain `uv sync`/`uv run` may fall back to the browser player.
-
-No Termux binary is published; install from source on Termux (libtorrent has no Termux wheel):
-
-```bash
-pkg install python clang libxml2 libxslt
-python -m pip install . --no-deps
-python -m pip install beautifulsoup4 certifi "httpx[http2]" inquirerpy lxml pywebview rich yt-dlp
-python -m pip install --no-deps --ignore-requires-python "eiga-player==0.2.4"
-```
+Termux has no published binary and no libtorrent wheel; see [docs/installation.md](docs/installation.md#development-from-a-checkout) for the source install steps.
 
 ## Extensions
 

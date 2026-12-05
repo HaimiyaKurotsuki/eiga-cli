@@ -4,6 +4,7 @@ Design notes for the current extension-runtime architecture.
 
 ## Current docs
 
+- [installation.md](installation.md) — install channels, support matrix, self-update/uninstall, and troubleshooting.
 - [extensions.md](extensions.md) — how extensions load and how core/extension responsibilities split.
 - [extension-starter.md](extension-starter.md) — **start here to build a new extension** (copy-paste template + step-by-step "hello extension").
 - [extension-api.md](extension-api.md) — stable SDK surface (`eiga_cli.api`).

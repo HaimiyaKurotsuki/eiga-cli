@@ -25,3 +25,4 @@
 | DONE | 2026-12-04 | Extension distribution and install UX | [021-extension-distribution-and-install-ux.md](tasks/021-extension-distribution-and-install-ux.md) |
 | DONE | 2026-12-05 | Post-refactor wrap-up, release notes, and manual/live validation plan | [022-post-refactor-wrapup-and-validation.md](tasks/022-post-refactor-wrapup-and-validation.md) |
 | DONE | 2026-12-06 | Codebase cleanup and organization pass | [023-codebase-cleanup-and-organization.md](tasks/023-codebase-cleanup-and-organization.md) |
+| TODO | 2026-12-06 | Hybrid Install and Self-Update | [024-hybrid-install-and-self-update.md](tasks/024-hybrid-install-and-self-update.md) |

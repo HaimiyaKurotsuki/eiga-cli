@@ -28,6 +28,10 @@ PATTERNS = {
         r'^(\s*version\s*=\s*")[^"]+(")',
         lambda version: rf"\g<1>{version}\g<2>",
     ),
+    "eiga_cli/version.py": (
+        r'^(__version__\s*=\s*")[^"]+(")',
+        lambda version: rf"\g<1>{version}\g<2>",
+    ),
     "eiga_cli/config.py": (
         r'eiga-cli/\d+\.\d+\.\d+',
         lambda version: f"eiga-cli/{version}",
@@ -49,6 +53,7 @@ CHECKSUM_PLACEHOLDER = "sha256sums=('SKIP')"
 
 EXTRACTORS = {
     "pyproject.toml": r'^version\s*=\s*"([^"]+)"',
+    "eiga_cli/version.py": r'^__version__\s*=\s*"([^"]+)"',
     "eiga_cli/config.py": r"eiga-cli/(\d+\.\d+\.\d+)",
     "PKGBUILD": r"^pkgver=(\S+)",
     "uv.lock": r'^name = "eiga-cli"\nversion = "([^"]+)"',
