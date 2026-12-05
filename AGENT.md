@@ -14,7 +14,7 @@ Python 3.10–3.13 source-neutral terminal CLI runtime (`main.py` → `eiga_cli.
 - Keep core source-neutral (no site names/selectors/endpoints in `eiga_cli/` or core config).
 - Extensions return `MediaRequest`; core owns play/download decisions and player handoff.
 - Prove site scraping changes in extension repos/lab first, then port to extension code.
-- Don’t overwrite unrelated uncommitted files (`docs/extension-runtime-refactor-plan.md`, task-manager files may be user-owned).
+- Don’t overwrite unrelated uncommitted files (task-manager files may be user-owned).
 - Update docs/tests when behavior changes.
 - Version bumps go through `scripts/bump_version.py --set`; `--check` must pass.
 

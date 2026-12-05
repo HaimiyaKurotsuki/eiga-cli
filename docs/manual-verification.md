@@ -28,6 +28,8 @@ prefer a local HTTP server or a small test file over a live third-party site.
 - [ ] mpv version/path: `______________________________`
 - [ ] Native webview available: `WebView2` / `WebKitGTK` / `none`
 - [ ] Default browser: `______________________________`
+- [ ] Extensions directory used (`--extensions-dir` / config / `EIGA_EXTENSIONS_DIR`): `______________`
+- [ ] `eiga-cli --list-extensions` shows the expected extensions (`moviesda`, `isaidub`, `dubbed`, `yts`)
 
 ## 1. Fresh build and binary-level checks
 
@@ -43,6 +45,7 @@ Run on the machine that will execute the binary. Replace `<target>` with one of
       companion `eiga-player` binary.
 - [ ] `<binary> --help` exits 0 and lists `--player-version` but no `--mode`.
 - [ ] `<binary> --player-version` prints the installed player version (pinned: `eiga-player 0.2.4`).
+- [ ] `<binary> --list-extensions` works with the configured extensions dir.
 - [ ] `<binary> --_yt-dlp --version` prints the bundled yt-dlp version and does
       **not** show an eiga-cli argparse error.
 - [ ] Archive guard passes:
@@ -76,8 +79,11 @@ These need network access to the configured sources/extensions and legal test ti
 - [ ] `eiga-cli moviesda -s <title> --play` reaches the extension, lets you choose a
       release/server, and hands the final link to the embedded player.
 - [ ] `eiga-cli isaidub --english -s <title> --play` does the same for isaidub.
+- [ ] `eiga-cli isaidub -s <title> -y <year>` (dubbed default) works.
 - [ ] `eiga-cli dubbed -s <title> --play` merges both dubbed sources and hands
       over the chosen link.
+- [ ] `eiga-cli dubbed -s <title>` labels the merged results by source, and a
+      partial source failure still shows the other source's results.
 - [ ] `eiga-cli moviesda --latest --play` still works without `--search`.
 - [ ] `eiga-cli yts -s <title> --play` reaches YTSRS and uses the embedded
       player only at the final handoff.
@@ -187,7 +193,20 @@ EIGA_NO_WEBVIEW=1 dist/eiga-cli moviesda -s <title> --play
       last-known-good data (or reports a normal extension error) without
       breaking core startup or playback for other extensions.
 
-## 7. Sign-off
+## 7. Core runtime, extension management and installer checks
+
+- [ ] `eiga-cli --help` shows global flags and extension commands (no old provider flags).
+- [ ] `eiga-cli --list-extensions` works on a clean setup.
+- [ ] `eiga-cli --extension-info moviesda` shows the manifest and commands.
+- [ ] A missing/invalid extensions dir shows clear guidance (no crash/traceback).
+- [ ] An invalid manifest or API mismatch is reported clearly (use a temp broken extension).
+- [ ] `--play` and the default download action both work for at least one resolved result.
+- [ ] `eiga-cli extensions install <path-or-git-url>` into a temp dir works and
+      the installed extension is discoverable.
+- [ ] Linux installer puts extensions under `~/.local/share/eiga-cli/extensions`.
+- [ ] Windows installer puts extensions under `%LOCALAPPDATA%\eiga-cli\extensions`.
+
+## 8. Sign-off
 
 - [ ] All applicable boxes checked.
 - [ ] Failures recorded below with OS/arch, artifact SHA-256 and console output.
