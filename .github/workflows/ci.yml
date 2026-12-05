@@ -6,10 +6,11 @@ on:
     branches:
       - main
       - master
-    # Config-only changes need no code checks. Manual runs are unaffected by
-    # path filters.
     paths-ignore:
-      - config/config.json
+      - "config/config.json"
+      - "task-manager/**"
+      - "**/*.md"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   test:
-    name: Tests on Python ${{ matrix.python }}
+    name: Test (Python ${{ matrix.python }})
     if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     strategy:
@@ -29,11 +30,17 @@ jobs:
       matrix:
         python: ["3.10", "3.13"]
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: Install uv with cached Python
-        uses: astral-sh/setup-uv@v5
+      - name: Install system deps (PyGObject/pycairo build)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcairo2-dev libgirepository-2.0-dev pkg-config gcc
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10
         with:
           python-version: ${{ matrix.python }}
           enable-cache: true
@@ -42,10 +49,10 @@ jobs:
         run: uv sync --frozen
 
       - name: Run offline tests
-        run: uv run python -m unittest discover -s tests -v
+        run: uv run --no-sync python -m unittest discover -s tests -v
 
-      - name: Compile source and helper scripts
-        run: uv run python -m compileall -q main.py eiga_cli scripts
+      - name: Compile source and scripts
+        run: uv run --no-sync python -m compileall -q main.py eiga_cli scripts
 
       - name: Core neutrality check
         run: |
@@ -62,16 +69,30 @@ jobs:
           fi
 
       - name: Check version consistency
-        run: uv run python scripts/bump_version.py --check
+        run: uv run --no-sync python scripts/bump_version.py --check
 
       - name: CLI smoke
         run: |
-          uv run eiga-cli --version
-          uv run eiga-cli --help >/dev/null
-          uv run eiga-cli --list-extensions
-          uv run eiga-cli self info
+          uv run --no-sync eiga-cli --version
+          uv run --no-sync eiga-cli --help >/dev/null
+          uv run --no-sync eiga-cli --list-extensions
+          uv run --no-sync eiga-cli self info
 
-      - name: Installer script smoke (dry-run)
+  installer-smoke:
+    name: Installer smoke (${{ matrix.os }})
+    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Bash installer dry-run
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           bash -n install.sh uninstall.sh
           bash install.sh --help >/dev/null
@@ -79,3 +100,10 @@ jobs:
           bash install.sh --dry-run --version 0.8.0 --prefix /tmp/eiga-ci-install
           bash uninstall.sh --dry-run --prefix /tmp/eiga-ci-install
 
+      - name: PowerShell installer help
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./install.ps1 -Help | Out-Null
+          ./uninstall.ps1 -Help | Out-Null
+          ./install.ps1 -DryRun -Version 0.8.0 -Prefix $env:RUNNER_TEMP\eiga-ci-install

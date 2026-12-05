@@ -2,13 +2,14 @@
 
 import os
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from scripts import bump_version, install_build_deps
+from scripts import bump_version, install_build_deps, release_version
 
 try:
     from scripts import check_bundle
@@ -205,3 +206,41 @@ class InstallBuildDepsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ReleaseVersionTests(unittest.TestCase):
+    def test_resolve_patch_bump(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            _write_samples(root)
+            (root / "scripts").mkdir()
+            (root / "scripts/bump_version.py").write_text(
+                Path(bump_version.__file__).read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            real_run = subprocess.run
+
+            def run_side_effect(cmd, **kw):
+                if isinstance(cmd, list) and cmd[:3] == ["git", "ls-remote", "--tags"]:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if isinstance(cmd, list) and cmd[:3] == ["git", "log", "-1"]:
+                    return subprocess.CompletedProcess(cmd, 0, "fix: thing\n", "")
+                return real_run(cmd, **kw)
+
+            with mock.patch("scripts.release_version.subprocess.run", side_effect=run_side_effect):
+                result = release_version.resolve_release(root, release_tag="", bump_commit_message="fix: thing")
+
+            self.assertEqual(result["version"], "1.2.4")
+            self.assertEqual(result["tag"], "v1.2.4")
+            self.assertEqual(result["bump"], "patch")
+            self.assertEqual(result["resume"], "false")
+            self.assertIn('version = "1.2.4"', (root / "pyproject.toml").read_text(encoding="utf-8"))
+
+    def test_resume_requires_matching_version(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            _write_samples(root)
+            (root / "scripts").mkdir()
+            (root / "scripts/bump_version.py").write_text(
+                Path(bump_version.__file__).read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            with self.assertRaises(SystemExit):
+                release_version.resolve_release(root, release_tag="v9.9.9")

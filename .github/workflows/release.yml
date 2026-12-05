@@ -1,23 +1,13 @@
 name: Release
 
-# This repository's default branch is `main`. Both branch names are handled,
-# and the bump commit is pushed back to whichever branch triggered the run.
-# Build jobs check out the resulting tag so binaries match the release commit.
-# Commits made by the bot (and [skip ci] commits) do not start a new run.
+# Manual release workflow. No automatic release on ordinary pushes.
+# It bumps version files (or resumes an existing bumped tag), builds
+# binaries, publishes a GitHub release with SHA256SUMS, then pins PKGBUILD.
 on:
-  push:
-    branches:
-      - main
-      - master
-    # config/config.json is fetched by the CLI at runtime (see README), so a
-    # config-only change needs no new binaries or release. Manual releases via
-    # workflow_dispatch are unaffected by path filters.
-    paths-ignore:
-      - config/config.json
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Resume an existing release tag, e.g. v0.6.2. Leave empty for a normal bump."
+        description: "Resume an existing release tag, e.g. v0.8.1. Leave empty for a normal bump."
         required: false
         type: string
       release_commit:
@@ -34,7 +24,7 @@ concurrency:
 
 jobs:
   version:
-    name: Auto-increment version & tag
+    name: Resolve version and tag
     if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     outputs:
@@ -42,102 +32,20 @@ jobs:
       tag: ${{ steps.bump.outputs.tag }}
       bump: ${{ steps.bump.outputs.bump }}
     steps:
-      - name: Checkout with full history
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Read version, resolve tag and update version files
+      - name: Resolve version
         id: bump
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-          from pathlib import Path
-          import tomllib
-
-          def git(args):
-              proc = subprocess.run(["git", *args], capture_output=True, text=True)
-              if proc.returncode != 0:
-                  raise SystemExit(
-                      f"git {' '.join(args)} failed with exit code {proc.returncode}: "
-                      f"{proc.stderr.strip() or '(no stderr)'}"
-                  )
-              return proc.stdout.strip()
-
-          def remote_tag_sha(ref):
-              # Do not use --exit-code: exit 2 means "no match", but 128 means
-              # an auth/network error. A clean lookup returns 0 either way.
-              lines = [line for line in git(["ls-remote", "--tags", "origin", ref]).splitlines() if line.strip()]
-              return lines[0].split()[0] if lines else None
-
-          pyproject = Path("pyproject.toml")
-          current = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
-          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
-          if not match:
-              raise SystemExit(f"Unsupported version format in pyproject.toml: {current!r}")
-          major, minor, patch = (int(part) for part in match.groups())
-
-          resume_tag = os.environ.get("RELEASE_TAG", "").strip()
-          if resume_tag:
-              # Recovery path: version files were already bumped and committed.
-              # Reuse that exact version; never bump it a second time.
-              if not re.fullmatch(r"v\d+\.\d+\.\d+", resume_tag):
-                  raise SystemExit(f"Invalid release_tag: {resume_tag!r}")
-              if resume_tag != f"v{current}":
-                  raise SystemExit(
-                      f"release_tag {resume_tag} does not match version files ({current}); "
-                      "refusing to resume with a mismatched version"
-                  )
-              new_version, new_tag, bump, resume = current, resume_tag, "resume", "true"
-              # A resume must not paper over files that drifted after the bump.
-              subprocess.run(
-                  [sys.executable, "scripts/bump_version.py", "--check"], check=True
-              )
-          else:
-              # The commit that triggered this run decides the bump type.
-              message = git(["log", "-1", "--pretty=%B"]).lower()
-              if "[major]" in message:
-                  major, minor, patch = major + 1, 0, 0
-                  bump = "major"
-              elif "[minor]" in message:
-                  major, minor, patch = major, minor + 1, 0
-                  bump = "minor"
-              else:
-                  patch += 1
-                  bump = "patch"
-
-              for _ in range(100):
-                  if remote_tag_sha(f"refs/tags/v{major}.{minor}.{patch}") is None:
-                      break
-                  patch += 1
-              else:
-                  raise SystemExit("Could not find a free patch version after 100 attempts")
-
-              new_version = f"{major}.{minor}.{patch}"
-              new_tag = f"v{new_version}"
-              resume = "false"
-
-              # One helper owns every version location (including uv.lock) so
-              # a release cannot ship with a stale lockfile or User-Agent.
-              subprocess.run(
-                  [sys.executable, "scripts/bump_version.py", "--set", new_version],
-                  check=True,
-              )
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"version={new_version}\n")
-              out.write(f"tag={new_tag}\n")
-              out.write(f"bump={bump}\n")
-              out.write(f"resume={resume}\n")
-          print(f"{current} -> {new_tag} ({bump})")
-          PY
+          python3 scripts/release_version.py --print
 
       - name: Commit bump and push branch
         if: steps.bump.outputs.resume != 'true'
@@ -148,7 +56,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pyproject.toml eiga_cli/config.py PKGBUILD uv.lock
+          git add pyproject.toml eiga_cli/version.py eiga_cli/config.py PKGBUILD uv.lock
           if git diff --cached --quiet; then
             echo "No version changes staged; aborting." >&2
             exit 1
@@ -156,65 +64,54 @@ jobs:
           git commit -m "chore(release): ${TAG} [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
-      # GitHub requires `workflows: write` when a token creates a tag whose new
-      # commit range changes .github/workflows/* (see the 2023-11-02 changelog,
-      # "Enforcing workflow scope when creating a release"). GITHUB_TOKEN is a
-      # GitHub App token and can never be granted that scope via `permissions:`.
-      # Most releases do not touch workflow files and work with GITHUB_TOKEN;
-      # for those that do, set a RELEASE_TOKEN secret (PAT or GitHub App token
-      # with Contents: write + Workflows: write) or pre-create the tag yourself.
-      # This step is idempotent: an existing tag is verified, never moved.
-      - name: Create (or verify) release tag via Git refs API
+      - name: Create (or verify) release tag
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          HAS_ELEVATED_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
           TAG: ${{ steps.bump.outputs.tag }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          RESUME: ${{ steps.bump.outputs.resume }}
           EXPECTED_COMMIT: ${{ inputs.release_commit }}
         run: |
           set -euo pipefail
-          COMMIT="${EXPECTED_COMMIT:-$(git rev-parse HEAD)}"
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          COMMIT="$(git rev-parse HEAD)"
+          if [ -n "$EXPECTED_COMMIT" ] && [ "$EXPECTED_COMMIT" != "$COMMIT" ]; then
+            echo "release_commit ($EXPECTED_COMMIT) does not match current HEAD ($COMMIT)" >&2
+            exit 1
+          fi
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
+          HAS_ELEVATED_TOKEN=false
+          if [ -n "${{ secrets.RELEASE_TOKEN || '' }}" ]; then
+            HAS_ELEVATED_TOKEN=true
+          fi
+
           verify_tag() {
-            git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG" >/dev/null 2>&1 || true
-            if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
-              echo "Tag $TAG does not exist remotely after creation attempt" >&2
-              exit 1
+            local tag_sha
+            tag_sha=$(git ls-remote --tags origin "refs/tags/$TAG" | awk '{print $1}' | head -n1)
+            if [ -z "$tag_sha" ]; then
+              return 1
             fi
-            ACTUAL=$(git rev-parse "$TAG^{commit}")
-            if [ "$ACTUAL" != "$COMMIT" ]; then
-              echo "Tag $TAG points to $ACTUAL, expected $COMMIT; refusing to move it" >&2
-              exit 1
+            if [ "$tag_sha" = "$COMMIT" ]; then
+              echo "Tag $TAG already exists at $COMMIT"
+              return 0
             fi
+            echo "Tag $TAG exists but points to $tag_sha (expected $COMMIT)" >&2
+            return 2
           }
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists remotely; verifying target"
-            verify_tag
+
+          if verify_tag; then
+            :
+          elif [ $? -eq 2 ]; then
+            exit 1
           else
-            TAG_SHA=$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
-              -f tag="$TAG" \
-              -f message="Release $TAG" \
-              -f object="$COMMIT" \
-              -f type=commit \
-              --jq .sha)
-            if ! gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f ref="refs/tags/$TAG" -f sha="$TAG_SHA"; then
+            if gh api -X POST "$API/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT"; then
+              :
+            else
               if [ "$HAS_ELEVATED_TOKEN" != "true" ]; then
-                cat >&2 <<'MSG'
-          Could not create the tag with GITHUB_TOKEN. If the new commit range changes
-          .github/workflows/*, GitHub requires `workflows: write`, which GITHUB_TOKEN
-          cannot have. Fix one of these ways:
-            1. Add a repository secret RELEASE_TOKEN containing a token with
-               Contents: write AND Workflows: write (fine-grained PAT scoped to this
-               repo, or a GitHub App installation token), then re-run this workflow.
-            2. Pre-create the tag with your own credentials:
-                 git fetch origin --tags
-                 git tag -a <TAG> -m "Release <TAG>" <COMMIT>
-                 git push origin <TAG>
-               then re-run with release_tag/release_commit set to the same values.
-          The failed ref creation is safe to retry; no tag was created or moved.
-          MSG
+                echo "Ref creation failed. If this push touches .github/workflows/*, provide RELEASE_TOKEN with Contents+Workflows write, or create the tag manually." >&2
               fi
-              echo "Ref creation failed; re-checking for a concurrently created tag"
               verify_tag
             fi
           fi
@@ -244,11 +141,9 @@ jobs:
             ext: ".exe"
             image: ""
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          # Build the tagged (or explicitly resumed) commit, not the pre-bump
-          # SHA that originally triggered this run.
           ref: ${{ inputs.release_commit || needs.version.outputs.tag }}
           fetch-depth: 0
 
@@ -261,11 +156,7 @@ jobs:
           echo "ARTIFACT_NAME=${BASE_NAME}${{ matrix.ext }}" >> "$GITHUB_ENV"
           echo "ARTIFACT_PATH=dist/${BASE_NAME}${{ matrix.ext }}" >> "$GITHUB_ENV"
 
-      # yt-dlp's manylinux_2_28 *-shared images = glibc 2.28 (Debian 10+,
-      # Ubuntu 18.10+, RHEL 8+) AND a CPython built with --enable-shared.
-      # PyInstaller cannot use the static /opt/python/cp* interpreters in the
-      # upstream pypa images ("Python was built without a shared library").
-      - name: Build Linux binary in manylinux container (glibc 2.28)
+      - name: Build Linux binary (manylinux 2.28)
         if: matrix.target == 'linux-x86_64' || matrix.target == 'linux-aarch64'
         shell: bash
         run: |
@@ -276,29 +167,17 @@ jobs:
             -e TARGET="${{ matrix.target }}" \
             "${{ matrix.image }}" bash -c '
               set -euxo pipefail
-              # eiga-player 0.2.4 pins libtorrent==2.0.14, which has wheels
-              # only up to CPython 3.13. Prefer 3.13; never fall back to 3.14.
               PY=/opt/shared-cpython-3.13/bin/python3.13
               if [ ! -x "$PY" ]; then PY=/opt/shared-cpython-3.12/bin/python3.12; fi
               "$PY" -m pip install --upgrade pip setuptools wheel
               "$PY" -m pip install "pyinstaller>=6.21.0"
-              # Install the pinned player without PyGObject first. PyGObject is
-              # built from source on Linux and needs cairo/WebKit headers; the
-              # core CLI and browser player do not.
               "$PY" scripts/install_build_deps.py
               if [ "$TARGET" = "linux-x86_64" ]; then
-                # Best effort: a full WebKitGTK stack is not in every manylinux
-                # image. Install the common headers first, then try either
-                # WebKitGTK generation. If PyGObject still cannot be built, the
-                # spec omits the native backend and keeps the browser fallback.
                 yum install -y cairo-devel glib2-devel libffi-devel gtk3-devel \
                   gobject-introspection-devel pkgconf-pkg-config || true
-                yum install -y webkit2gtk4.1-devel \
-                  || yum install -y webkit2gtk4.0-devel \
-                  || true
+                yum install -y webkit2gtk4.1-devel || yum install -y webkit2gtk4.0-devel || true
                 "$PY" -m pip install ".[player-webview]" || true
               else
-                # aarch64 has no reliable WebKitGTK/PyGObject stack.
                 export EIGA_PLAYER_WEBVIEW=0
               fi
               "$PY" -m PyInstaller --clean --noconfirm eiga-cli.spec
@@ -311,13 +190,13 @@ jobs:
               "dist/$BASE_NAME" --_yt-dlp --version
             '
 
-      - name: Set up Python (from .python-version) for Windows
+      - name: Set up Python (Windows)
         if: matrix.target == 'windows-x86_64'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
-      - name: Build Windows x86_64 binary
+      - name: Build Windows binary
         if: matrix.target == 'windows-x86_64'
         shell: pwsh
         run: |
@@ -333,53 +212,49 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Binary check failed: $($flags -join ' ')" }
           }
 
-      - name: Upload binary artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.ARTIFACT_PATH }}
           if-no-files-found: error
           retention-days: 7
 
-  release:
+  publish:
     name: Publish GitHub Release
     needs: [version, build]
     if: needs.version.result == 'success' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      # `gh release create --verify-tag` verifies the tag with local git, so
-      # this job needs a checkout that includes tags.
-      - name: Checkout with tags
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.tag }}
           fetch-depth: 0
 
-      - name: Download all three binaries
-        uses: actions/download-artifact@v4
+      - name: Download binaries
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate release checksums
+      - name: Generate checksums
         shell: bash
         run: |
           set -euo pipefail
           cd release-assets
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' \
             | sort | xargs -r sha256sum > SHA256SUMS
+          ls -lh
 
-      - name: Create release and attach binaries
+      - name: Create release
         shell: bash
         env:
-          # --verify-tag uses an existing ref, so GITHUB_TOKEN is normally
-          # enough; RELEASE_TOKEN is used when it was supplied for tagging.
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          ls -lh release-assets
           gh release create "$TAG" \
             --title "eiga-cli $VERSION" \
             --generate-notes \
@@ -388,12 +263,12 @@ jobs:
 
   pkgbuild:
     name: Pin PKGBUILD source checksum
-    needs: [version, release]
-    if: needs.version.result == 'success' && needs.release.result == 'success'
+    needs: [version, publish]
+    if: needs.version.result == 'success' && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout release branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
