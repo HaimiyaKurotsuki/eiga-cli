@@ -27,6 +27,7 @@ class ExtensionLoadResult:
     extensions: list[LoadedExtension] = field(default_factory=list)
     modules: dict[str, Any] = field(default_factory=dict)
     root: Path | None = None
+    roots: list[Path] = field(default_factory=list)
 
 
 def api_compatible(required: str, actual: str) -> bool:
@@ -62,18 +63,28 @@ def discover_extension_dirs(root: Path) -> list[Path]:
         return candidates
 
     def add_child(path: Path) -> None:
-        if path.is_dir() and (path / "eiga-extension.json").is_file():
-            candidates.append(path)
+        try:
+            if path.is_dir() and (path / "eiga-extension.json").is_file():
+                candidates.append(path)
+        except OSError:
+            return
 
-    for child in sorted(root.iterdir()):
+    try:
+        children = sorted(root.iterdir())
+    except OSError:
+        return candidates
+    for child in children:
         if child.name.startswith(".") or child.name in {"__pycache__", "node_modules"}:
             continue
         add_child(child)
-        if child.is_dir() and child.name == "extensions":
-            for grandchild in sorted(child.iterdir()):
-                if grandchild.name.startswith("."):
-                    continue
-                add_child(grandchild)
+        try:
+            if child.is_dir() and child.name == "extensions":
+                for grandchild in sorted(child.iterdir()):
+                    if grandchild.name.startswith("."):
+                        continue
+                    add_child(grandchild)
+        except OSError:
+            continue
     # Deduplicate by resolved manifest path.
     seen = set()
     unique = []
@@ -86,14 +97,34 @@ def discover_extension_dirs(root: Path) -> list[Path]:
     return unique
 
 
-def load_extensions(root: Path | None) -> ExtensionLoadResult:
+def discover_extension_dirs_many(roots: list[Path]) -> list[Path]:
+    dirs: list[Path] = []
+    seen: set[Path] = set()
+    for root in roots:
+        for path in discover_extension_dirs(root):
+            key = (path / "eiga-extension.json").resolve()
+            if key in seen:
+                continue
+            seen.add(key)
+            dirs.append(path)
+    return dirs
+
+
+def load_extensions(root: Path | None | list[Path]) -> ExtensionLoadResult:
     registry = ExtensionRegistry()
-    result = ExtensionLoadResult(registry=registry, root=root)
     if root is None:
+        roots: list[Path] = []
+    elif isinstance(root, list):
+        roots = root
+    else:
+        roots = [root]
+    primary = roots[0] if roots else None
+    result = ExtensionLoadResult(registry=registry, root=primary, roots=roots)
+    if not roots:
         return result
-    dirs = discover_extension_dirs(root)
+    dirs = discover_extension_dirs_many(roots)
     manifests: list[ExtensionManifest] = []
-    seen_ids: set[str] = set()
+    seen_ids: dict[str, Path] = {}
     for path in dirs:
         try:
             manifest = ExtensionManifest.load(path)
@@ -103,10 +134,10 @@ def load_extensions(root: Path | None) -> ExtensionLoadResult:
                                          error=str(exc)))
             continue
         if manifest.id in seen_ids:
-            result.extensions.append(LoadedExtension(manifest, status="failed",
-                                     error=f"Duplicate extension id {manifest.id!r}"))
+            result.extensions.append(LoadedExtension(manifest, status="duplicate",
+                                     error=f"Duplicate extension id {manifest.id!r} (already loaded from {seen_ids[manifest.id]})"))
             continue
-        seen_ids.add(manifest.id)
+        seen_ids[manifest.id] = path
         manifests.append(manifest)
 
     by_id = {m.id: m for m in manifests}
@@ -137,11 +168,12 @@ def load_extensions(root: Path | None) -> ExtensionLoadResult:
             blocked[manifest.id] = str(exc)
 
     # Make extension roots importable.
-    if str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-    extensions_root = root / "extensions"
-    if extensions_root.is_dir() and str(extensions_root) not in sys.path:
-        sys.path.insert(0, str(extensions_root))
+    for r in roots:
+        if str(r) not in sys.path:
+            sys.path.insert(0, str(r))
+        extensions_root = r / "extensions"
+        if extensions_root.is_dir() and str(extensions_root) not in sys.path:
+            sys.path.insert(0, str(extensions_root))
     for manifest in manifests:
         if manifest.path and str(manifest.path) not in sys.path:
             sys.path.insert(0, str(manifest.path))

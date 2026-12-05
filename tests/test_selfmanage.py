@@ -179,9 +179,10 @@ class ManagerDetectionTests(unittest.TestCase):
 class SelfCommandTests(unittest.TestCase):
     def test_version_format_contains_version(self):
         from eiga_cli.self_cmd import format_version_line
+        from eiga_cli.version import __version__
         line = format_version_line()
         self.assertIn("eiga-cli", line)
-        self.assertIn("0.8.0", line)
+        self.assertIn(__version__, line)
 
 
 if __name__ == "__main__":

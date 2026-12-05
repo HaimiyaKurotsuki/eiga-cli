@@ -523,7 +523,31 @@ def _source_label(record: ExtensionRecord) -> str:
     return record.source
 
 
-def cli_main(argv: list[str], extensions_dir: Path | str) -> int:
+def _load_config_json(path: Path) -> dict[str, Any]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        raise ExtensionError(f"Invalid config {path}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ExtensionError(f"Invalid config {path}: expected a JSON object")
+    return raw
+
+
+def _write_config_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.tmp-{uuid.uuid4().hex}")
+    try:
+        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError as exc:
+        raise ExtensionError(f"Cannot write config {path}: {exc}") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def cli_main(argv: list[str], extensions_dir: Path | str, config_path: Path | str | None = None) -> int:
     """Run the built-in ``eiga-cli extensions`` command."""
     parser = argparse.ArgumentParser(
         prog="eiga-cli extensions",
@@ -550,6 +574,20 @@ def cli_main(argv: list[str], extensions_dir: Path | str) -> int:
     remove_parser.add_argument("id", metavar="ID", help="Extension id to remove")
     remove_parser.add_argument("--force", action="store_true",
                                help="Remove even if the directory has no matching manifest")
+
+    sub.add_parser("dir", help="Show the resolved extensions directory")
+
+    set_dir_parser = sub.add_parser("set-dir", help="Save the default extensions directory in config (replaces all)")
+    set_dir_parser.add_argument("path", nargs="?", metavar="PATH", help="Extensions directory path")
+    set_dir_parser.add_argument("--clear", action="store_true", help="Remove saved extensions_dir(s) from config")
+
+    sub.add_parser("dirs", help="Show configured extension directories")
+
+    add_dir_parser = sub.add_parser("add-dir", help="Add an extensions directory (kept in order; first match wins)")
+    add_dir_parser.add_argument("path", metavar="PATH", help="Extensions directory path to add")
+
+    remove_dir_parser = sub.add_parser("remove-dir", help="Remove an extensions directory from config")
+    remove_dir_parser.add_argument("path", metavar="PATH", help="Extensions directory path to remove")
 
     try:
         args = parser.parse_args(argv)
@@ -596,6 +634,89 @@ def cli_main(argv: list[str], extensions_dir: Path | str) -> int:
         if args.action == "remove":
             removed = remove(root, args.id, force=args.force)
             print(f"Removed {removed}")
+            return 0
+
+        if args.action == "dir":
+            print(str(root))
+            return 0
+
+        if args.action == "dirs":
+            from ..config import Config
+            cfg = Config(config_path=Path(config_path).expanduser()) if config_path else Config()
+            dirs = cfg.core.extensions_dirs
+            if not dirs:
+                print("(none)")
+                return 0
+            for p in dirs:
+                print(str(p))
+            return 0
+
+        if args.action == "set-dir":
+            if bool(args.path) == bool(args.clear):
+                raise ExtensionError("Provide a PATH or use --clear")
+            from ..config import _default_config_path
+            cfg_path = Path(config_path).expanduser() if config_path else _default_config_path()
+            data = _load_config_json(cfg_path)
+            if args.clear:
+                data.pop("extensions_dir", None)
+                data.pop("extensions_dirs", None)
+                _write_config_json(cfg_path, data)
+                print(f"Cleared extensions_dir(s) from {cfg_path}")
+                return 0
+            new_path = str(Path(args.path).expanduser())
+            data["extensions_dir"] = new_path
+            data.pop("extensions_dirs", None)
+            _write_config_json(cfg_path, data)
+            print(f"Saved extensions_dir = {new_path}")
+            print(f"Config: {cfg_path}")
+            return 0
+
+        if args.action == "add-dir":
+            from ..config import _default_config_path
+            cfg_path = Path(config_path).expanduser() if config_path else _default_config_path()
+            data = _load_config_json(cfg_path)
+            current: list[str] = []
+            raw_dirs = data.get("extensions_dirs")
+            raw_dir = data.get("extensions_dir")
+            if isinstance(raw_dirs, list):
+                current = [str(x) for x in raw_dirs if isinstance(x, str) and x.strip()]
+            elif isinstance(raw_dir, str) and raw_dir.strip():
+                current = [raw_dir]
+            new_path = str(Path(args.path).expanduser())
+            if new_path not in current:
+                current.append(new_path)
+            data["extensions_dirs"] = current
+            data.pop("extensions_dir", None)
+            _write_config_json(cfg_path, data)
+            print(f"Added extensions dir: {new_path}")
+            print(f"Config: {cfg_path}")
+            for p in current:
+                print(f"  - {p}")
+            return 0
+
+        if args.action == "remove-dir":
+            from ..config import _default_config_path
+            cfg_path = Path(config_path).expanduser() if config_path else _default_config_path()
+            data = _load_config_json(cfg_path)
+            raw_dirs = data.get("extensions_dirs")
+            raw_dir = data.get("extensions_dir")
+            current: list[str] = []
+            if isinstance(raw_dirs, list):
+                current = [str(x) for x in raw_dirs if isinstance(x, str) and x.strip()]
+            elif isinstance(raw_dir, str) and raw_dir.strip():
+                current = [raw_dir]
+            target = str(Path(args.path).expanduser())
+            new_list = [p for p in current if str(Path(p).expanduser()) != target]
+            if len(new_list) == len(current):
+                raise ExtensionError(f"Extensions dir not found in config: {target}")
+            if new_list:
+                data["extensions_dirs"] = new_list
+            else:
+                data.pop("extensions_dirs", None)
+            data.pop("extensions_dir", None)
+            _write_config_json(cfg_path, data)
+            print(f"Removed extensions dir: {target}")
+            print(f"Config: {cfg_path}")
             return 0
     except EigaError as exc:
         print(f"error: {exc}")

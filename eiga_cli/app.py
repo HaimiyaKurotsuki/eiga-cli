@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 from urllib.request import Request
@@ -23,8 +24,15 @@ console = Console()
 
 
 def _print_extensions(result) -> None:
-    root = result.root or "(none)"
-    console.print(f"Extension directory: {root}")
+    roots = result.roots or ([result.root] if result.root else [])
+    if len(roots) == 1:
+        console.print(f"Extension directory: {roots[0]}")
+    elif roots:
+        console.print("Extension directories:")
+        for r in roots:
+            console.print(f"  - {r}")
+    else:
+        console.print("Extension directory: (none)")
     if not result.extensions:
         console.print("[yellow]No extensions found.[/yellow]")
         console.print("Set extensions_dir in config, or pass --extensions-dir PATH.")
@@ -69,10 +77,29 @@ def _print_extension_info(result, ext_id: str) -> int:
     return 2
 
 
-def _resolve_extensions_dir(config: Config, override: str | None) -> Path | None:
+def _resolve_extensions_dirs(config: Config, override: str | list[str] | None) -> list[Path]:
     if override:
-        return Path(override).expanduser()
-    return config.core.extensions_dir
+        if isinstance(override, str):
+            items = [override]
+        else:
+            items = list(override)
+        dirs: list[Path] = []
+        for item in items:
+            # Support pathsep-separated values for convenience.
+            for part in str(item).split(os.pathsep):
+                part = part.strip()
+                if part:
+                    dirs.append(Path(part).expanduser())
+        # Deduplicate preserving order.
+        seen: set[Path] = set()
+        unique: list[Path] = []
+        for d in dirs:
+            if d in seen:
+                continue
+            seen.add(d)
+            unique.append(d)
+        return unique
+    return list(config.core.extensions_dirs)
 
 
 def _build_command_parser(registry: ExtensionRegistry, command_name: str):
@@ -171,18 +198,21 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if rest_preview and rest_preview[0] == "extensions":
             from .extensions.manager import cli_main as extensions_cli_main
+            resolved = _resolve_extensions_dirs(config, globals_preview.extensions_dir)
+            primary = resolved[0] if resolved else (config.core.extensions_dir or Path("."))
             return extensions_cli_main(
                 rest_preview[1:],
-                _resolve_extensions_dir(config, globals_preview.extensions_dir),
+                primary,
+                config.config_path,
             )
         if rest_preview and rest_preview[0] == "self":
             from .self_cmd import cli_main as self_cli_main
             return self_cli_main(rest_preview[1:])
 
-        root = None if globals_preview.no_extensions else _resolve_extensions_dir(
+        roots = [] if globals_preview.no_extensions else _resolve_extensions_dirs(
             config, globals_preview.extensions_dir
         )
-        load_result = load_extensions(root)
+        load_result = load_extensions(roots)
 
         # --help with no command: print custom help including dynamic commands.
         if ("--help" in argv or "-h" in argv):
@@ -198,7 +228,8 @@ def main(argv: list[str] | None = None) -> int:
                 parser = build_global_parser(commands)
                 parser.print_help()
                 if not load_result.extensions:
-                    console.print(f"\n[dim]No extensions loaded. Configure extensions_dir or use --extensions-dir. Resolved: {root}[/dim]")
+                    resolved = ", ".join(str(p) for p in (load_result.roots or [])) or "(none)"
+                    console.print(f"\n[dim]No extensions loaded. Configure extensions_dirs/extensions_dir or use --extensions-dir. Resolved: {resolved}[/dim]")
                 return 0
 
         ns, globals_, command, command_argv = parse_argv(argv, load_result.registry)

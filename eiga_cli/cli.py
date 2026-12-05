@@ -10,7 +10,7 @@ from .version import EMBEDDED_PLAYER_VERSION, __version__
 class GlobalArgs:
     play: bool
     download: bool
-    extensions_dir: str | None
+    extensions_dir: list[str] | None
     list_extensions: bool
     extension_info: str | None
     no_extensions: bool
@@ -21,7 +21,7 @@ class GlobalArgs:
 def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
     play = False
     download = False
-    extensions_dir = None
+    extensions_dir: list[str] | None = None
     list_extensions = False
     extension_info = None
     no_extensions = False
@@ -43,9 +43,11 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
         elif token.startswith("--log-level="):
             log_level = token.split("=", 1)[1]
         elif token == "--extensions-dir":
-            extensions_dir = next(it, None)
+            value = next(it, None)
+            if value is not None:
+                extensions_dir = (extensions_dir or []) + [value]
         elif token.startswith("--extensions-dir="):
-            extensions_dir = token.split("=", 1)[1]
+            extensions_dir = (extensions_dir or []) + [token.split("=", 1)[1]]
         elif token == "--extension-info":
             extension_info = next(it, None)
         elif token.startswith("--extension-info="):
@@ -76,13 +78,14 @@ def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> arg
                         help="Show the version of the embedded eiga-player")
     parser.add_argument("-p", "--play", action="store_true", help="Play/stream instead of download")
     parser.add_argument("-d", "--download", action="store_true", help="Download (default)")
-    parser.add_argument("--extensions-dir", metavar="PATH", help="Override extension directory")
+    parser.add_argument("--extensions-dir", metavar="PATH", action="append",
+                        help="Override extension directory (repeatable; first match wins on duplicate IDs)")
     parser.add_argument("--list-extensions", action="store_true", help="List discovered extensions")
     parser.add_argument("--extension-info", metavar="ID", help="Show extension details")
     parser.add_argument("--no-extensions", action="store_true", help="Do not load extensions")
     parser.add_argument("--log-level", default="warning", choices=["error", "warning", "info", "debug"])
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
-    sub.add_parser("extensions", help="Install, list, update, or remove extensions")
+    sub.add_parser("extensions", help="Install, list, update, remove, or configure extensions")
     sub.add_parser("self", help="Show install info, check for updates, update, or uninstall")
     for name, help_text, aliases in commands:
         sub.add_parser(name, help=help_text, aliases=list(aliases), add_help=False)
