@@ -172,7 +172,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             gir1.2-javascriptcoregtk-4.1 gir1.2-webkit2-4.1 \
             libcairo2-dev libgirepository1.0-dev libglib2.0-dev libffi-dev \
-            libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+            libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config python3-venv
+          # Build in a clean venv: the runner's system dist-packages still has
+          # an old pkg_resources that pycairo references (unused) and that
+          # PyInstaller would otherwise bundle into a broken runtime hook.
+          python3 -m venv "$RUNNER_TEMP/build-venv"
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/build-venv/bin/activate"
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install "pyinstaller>=6.21.0"
           python scripts/install_build_deps.py
