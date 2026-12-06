@@ -98,9 +98,13 @@ def main(argv: list[str]) -> int:
     else:
         require_prefix(names, "libssl.so", "OpenSSL library")
         require_prefix(names, "libcrypto.so", "OpenSSL library")
-        native_webview = any(name.startswith(("gi/", "webview/platforms/gtk"))
-                             for name in names)
-        if target == "linux-x86_64" and native_webview:
+        if target == "linux-x86_64":
+            # The x86_64 release binary must include the native webview backend;
+            # a browser-only x86_64 build is a packaging regression.
+            if "webview.platforms.gtk" not in pyz.toc:
+                raise SystemExit(
+                    "Missing bundled webview GTK backend (webview.platforms.gtk); "
+                    "linux-x86_64 builds must include the native player window")
             for prefix in GNUTLS_LIBS:
                 require_prefix(names, prefix, "WebKit TLS library")
             require_prefix(names, "gi_typelibs/WebKit2-", "WebKit2 typelib")

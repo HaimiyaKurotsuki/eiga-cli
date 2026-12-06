@@ -174,9 +174,10 @@ jobs:
               "$PY" scripts/install_build_deps.py
               if [ "$TARGET" = "linux-x86_64" ]; then
                 yum install -y cairo-devel glib2-devel libffi-devel gtk3-devel \
-                  gobject-introspection-devel pkgconf-pkg-config || true
-                yum install -y webkit2gtk4.1-devel || yum install -y webkit2gtk4.0-devel || true
-                "$PY" -m pip install ".[player-webview]" || true
+                  gobject-introspection-devel pkgconf-pkg-config
+                yum install -y webkit2gtk4.1-devel || yum install -y webkit2gtk4.0-devel
+                "$PY" -m pip install ".[player-webview]"
+                export EIGA_PLAYER_WEBVIEW=1
               else
                 export EIGA_PLAYER_WEBVIEW=0
               fi

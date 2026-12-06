@@ -48,8 +48,20 @@ def _native_webview_buildable() -> bool:
         return False
 
 
-webview_enabled = (webview_flag == '1'
-                   or (webview_flag != '0' and _native_webview_buildable()))
+_native_webview = _native_webview_buildable()
+if webview_flag == '1':
+    if not _native_webview:
+        raise SystemExit(
+            "EIGA_PLAYER_WEBVIEW=1 but the native webview backend is not buildable "
+            "(need pywebview + PyGObject/GTK/WebKit2 typelibs).")
+    webview_enabled = True
+elif webview_flag == '0':
+    webview_enabled = False
+else:
+    webview_enabled = _native_webview
+
+print(f"[eiga-cli.spec] webview_enabled={webview_enabled} "
+      f"(EIGA_PLAYER_WEBVIEW={webview_flag or 'auto'}, buildable={_native_webview})")
 
 if webview_enabled:
     webview_datas, webview_binaries, webview_hidden = collect_all('webview')
