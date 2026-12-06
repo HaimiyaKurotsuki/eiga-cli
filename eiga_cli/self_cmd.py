@@ -18,6 +18,7 @@ from .selfmanage import (
     read_metadata,
 )
 from .selfmanage.managers import detect_package_manager
+from .ui import console, error, info, warn
 from .version import __version__
 
 
@@ -73,27 +74,27 @@ def format_version_line() -> str:
 
 
 def _print_info(as_json: bool) -> int:
-    info = build_info()
+    data = build_info()
     if as_json:
-        print(json.dumps(info, indent=2, sort_keys=True))
+        print(json.dumps(data, indent=2, sort_keys=True))
         return 0
-    print(f"eiga-cli {info['version']}")
-    print(f"channel:     {info['channel']}")
-    install = info.get("install") or {}
+    info(f"eiga-cli {data['version']}")
+    console.print(f"channel:     {data['channel']}")
+    install = data.get("install") or {}
     if install:
         for key in ("version", "tag", "ref", "commit", "source_url", "app_path", "exe_path", "installed_at"):
             value = install.get(key)
             if value:
-                print(f"{key + ':':12} {value}")
-    pm = info.get("package_manager")
+                console.print(f"{key + ':':12} {value}")
+    pm = data.get("package_manager")
     if pm:
-        print(f"manager:     {pm['name']}")
-        print(f"upgrade:     {pm['upgrade_command']}")
-    paths = info["paths"]
-    print(f"config:      {paths['config_dir']}")
-    print(f"cache:       {paths['cache_dir']}")
-    print(f"extensions:  {paths['extensions_dir']}")
-    print(f"metadata:    {paths['metadata']}")
+        console.print(f"manager:     {pm['name']}")
+        console.print(f"upgrade:     {pm['upgrade_command']}")
+    paths = data["paths"]
+    console.print(f"config:      {paths['config_dir']}")
+    console.print(f"cache:       {paths['cache_dir']}")
+    console.print(f"extensions:  {paths['extensions_dir']}")
+    console.print(f"metadata:    {paths['metadata']}")
     return 0
 
 
@@ -104,18 +105,18 @@ def cli_main(argv: list[str]) -> int:
     info_p = sub.add_parser("info", help="Show install/version metadata")
     info_p.add_argument("--json", action="store_true")
 
-    check_p = sub.add_parser("check-update", help="Check for a newer stable release")
+    check_p = sub.add_parser("check-update", help="Check for a newer stable release without changing anything")
     check_p.add_argument("--version", metavar="X.Y.Z")
     check_p.add_argument("--tag", metavar="vX.Y.Z")
     check_p.add_argument("--pre", action="store_true", help="Include pre-releases")
     check_p.add_argument("--json", action="store_true")
 
-    update_p = sub.add_parser("update", help="Update this managed install")
+    update_p = sub.add_parser("update", help="Check for and install an update (no-op when already current)")
     update_p.add_argument("--version", metavar="X.Y.Z")
     update_p.add_argument("--tag", metavar="vX.Y.Z")
-    update_p.add_argument("--ref", metavar="REF", help="Source-channel git ref (explicit opt-in)")
+    update_p.add_argument("--ref", metavar="REF", help="Source-channel git ref (explicit opt-in; always reapplies)")
     update_p.add_argument("--pre", action="store_true", help="Include pre-releases")
-    update_p.add_argument("--force", action="store_true")
+    update_p.add_argument("--force", action="store_true", help="Reinstall/reapply even when already up to date")
     update_p.add_argument("--dry-run", action="store_true")
 
     rollback_p = sub.add_parser("rollback", help="Restore the previous binary backup")
@@ -189,10 +190,10 @@ def cli_main(argv: list[str]) -> int:
             return 0
 
     except PackageManagedError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(str(exc))
         return 1
     except SelfManageError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(str(exc))
         return 1
 
     return 2
