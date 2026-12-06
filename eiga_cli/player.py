@@ -8,12 +8,9 @@ from pathlib import Path
 
 from eiga_player.cli import main as player_main
 from eiga_player.webview_player import webview_available as player_webview_available
-from rich.console import Console
-
+from .ui import console, error, warn
 from .utils import safe_header_items
 from .version import EMBEDDED_PLAYER_VERSION
-
-console = Console()
 
 _BROWSER_ONLY_MACHINES = frozenset({"aarch64", "arm64"})
 
@@ -61,16 +58,16 @@ def play(url: str, title: str | None = None, headers: dict | None = None,
     try:
         status = player_main(argv)
     except Exception as exc:
-        console.print(f"[red]Playback failed:[/red] {exc}")
+        error(f"Playback failed: {exc}")
         return False
     if status == 0:
         return True
     if status == 2:
-        console.print("[red]The player rejected the link options.[/red]")
+        error("The player rejected the link options.")
     elif status == 130:
-        console.print("[yellow]Playback interrupted.[/yellow]")
+        warn("Playback interrupted.")
     else:
-        console.print("[red]No playback path worked. Copy this link into a player:[/red]")
+        error("No playback path worked. Copy this link into a player:")
         console.print(url, markup=False, soft_wrap=True)
     return False
 

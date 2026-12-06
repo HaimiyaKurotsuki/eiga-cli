@@ -7,15 +7,12 @@ from typing import Sequence
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
-from rich.console import Console
-
+from ..ui import status, warn, console
 from ..utils import normalized
 from .errors import ScrapeError
 from .fetch import Scraper
 from .source import ChoiceSelectors
 from .types import Link, Page
-
-console = Console()
 
 
 @dataclass(frozen=True)
@@ -78,7 +75,8 @@ async def collect_catalogue(client: httpx.AsyncClient, scraper: Scraper, cache, 
             continue
         visited.add(url)
         try:
-            page = await scraper.fetch_page(client, url, referer)
+            with status(f"Loading catalogue page {len(visited)}/{spec.max_pages}..."):
+                page = await scraper.fetch_page(client, url, referer)
         except ScrapeError:
             if len(visited) == 1:
                 raise
@@ -90,9 +88,9 @@ async def collect_catalogue(client: httpx.AsyncClient, scraper: Scraper, cache, 
             if page_url not in visited and page_url not in pending:
                 pending.append(page_url)
     if pending:
-        console.print(f"[yellow]Search reached {spec.max_pages} pages. Add a year to narrow it.[/yellow]")
+        warn(f"Search reached {spec.max_pages} pages. Add a year to narrow it.")
     if failures:
-        console.print(f"[yellow]{failures} catalogue pages could not be loaded; results may be incomplete.[/yellow]")
+        warn(f"{failures} catalogue pages could not be loaded; results may be incomplete.")
     result = list(movies.values())
     if cache is not None and not failures and not pending:
         cache.save(cache_key, result)
@@ -128,7 +126,7 @@ async def walk_choices(client: httpx.AsyncClient, scraper: Scraper, cache, first
             if next_url not in visited and next_url not in pending:
                 pending.append(next_url)
     if unavailable or pending:
-        console.print("[yellow]Some episode pages could not be loaded. You can open them from the list.[/yellow]")
+        warn("Some episode pages could not be loaded. You can open them from the list.")
         for url in dict.fromkeys(unavailable + list(pending)):
             found.setdefault(url, Link(spec.unavailable_label.format(page=_page_label(url)),
                                        url, first_page.url))

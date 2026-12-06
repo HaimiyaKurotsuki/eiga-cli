@@ -16,6 +16,7 @@ class GlobalArgs:
     no_extensions: bool
     log_level: str
     show_version: bool = False
+    print_url: bool = False
 
 
 def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
@@ -27,9 +28,17 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
     no_extensions = False
     log_level = "warning"
     show_version = False
+    print_url = False
     rest: list[str] = []
     it = iter(argv)
     for token in it:
+        # `eiga-cli self` owns its own options. Stop extracting globals here so
+        # e.g. `self update --version X.Y.Z` reaches the subcommand instead of
+        # being mistaken for the global `--version` flag.
+        if token == "self":
+            rest.append(token)
+            rest.extend(it)
+            break
         if token in ("-p", "--play"):
             play = True
         elif token in ("-d", "--download"):
@@ -54,6 +63,8 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
             extension_info = token.split("=", 1)[1]
         elif token in ("-V", "--version"):
             show_version = True
+        elif token == "--print-url":
+            print_url = True
         else:
             rest.append(token)
     # If both set, prefer explicit play? argparse used mutually exclusive; keep that rule.
@@ -62,7 +73,7 @@ def _extract_globals(argv: list[str]) -> tuple[GlobalArgs, list[str]]:
     return GlobalArgs(play=play, download=download, extensions_dir=extensions_dir,
                       list_extensions=list_extensions, extension_info=extension_info,
                       no_extensions=no_extensions, log_level=log_level,
-                      show_version=show_version), rest
+                      show_version=show_version, print_url=print_url), rest
 
 
 def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> argparse.ArgumentParser:
@@ -78,6 +89,8 @@ def build_global_parser(commands: list[tuple[str, str, tuple[str, ...]]]) -> arg
                         help="Show the version of the embedded eiga-player")
     parser.add_argument("-p", "--play", action="store_true", help="Play/stream instead of download")
     parser.add_argument("-d", "--download", action="store_true", help="Download (default)")
+    parser.add_argument("--print-url", action="store_true",
+                        help="Print the resolved/final URL and exit (no download/play)")
     parser.add_argument("--extensions-dir", metavar="PATH", action="append",
                         help="Override extension directory (repeatable; first match wins on duplicate IDs)")
     parser.add_argument("--list-extensions", action="store_true", help="List discovered extensions")

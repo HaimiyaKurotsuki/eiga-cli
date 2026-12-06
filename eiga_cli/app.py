@@ -7,7 +7,6 @@ from pathlib import Path
 from urllib.request import Request
 
 import httpx
-from rich.console import Console
 
 from .api.errors import EigaError, ExtensionError, SelectionCancelled
 from .api.types import MediaRequest
@@ -18,24 +17,23 @@ from .extensions.context import ExtensionAccess, ExtensionContext, ExtensionInfo
 from .extensions.registry import ExtensionRegistry
 from .media import Media
 from .player import player_main
+from .ui import console, error, info, warn
 from .utils import safe_header_items
-
-console = Console()
 
 
 def _print_extensions(result) -> None:
     roots = result.roots or ([result.root] if result.root else [])
     if len(roots) == 1:
-        console.print(f"Extension directory: {roots[0]}")
+        info(f"Extension directory: {roots[0]}")
     elif roots:
-        console.print("Extension directories:")
+        info("Extension directories:")
         for r in roots:
-            console.print(f"  - {r}")
+            info(f"  - {r}")
     else:
-        console.print("Extension directory: (none)")
+        info("Extension directory: (none)")
     if not result.extensions:
-        console.print("[yellow]No extensions found.[/yellow]")
-        console.print("Set extensions_dir in config, or pass --extensions-dir PATH.")
+        warn("No extensions found.")
+        info("Set extensions_dir in config, or pass --extensions-dir PATH.")
         return
     console.print("")
     console.print("ID        STATUS    COMMANDS              NAME")
@@ -55,25 +53,25 @@ def _print_version() -> None:
 def _print_extension_info(result, ext_id: str) -> int:
     for ext in result.extensions:
         if ext.manifest.id == ext_id:
-            console.print(f"ID: {ext.manifest.id}")
-            console.print(f"Name: {ext.manifest.name}")
-            console.print(f"Version: {ext.manifest.version}")
-            console.print(f"API: {ext.manifest.api}")
-            console.print(f"Status: {ext.status}")
-            console.print(f"Path: {ext.manifest.path}")
-            console.print(f"Description: {ext.manifest.description}")
+            info(f"ID: {ext.manifest.id}")
+            info(f"Name: {ext.manifest.name}")
+            info(f"Version: {ext.manifest.version}")
+            info(f"API: {ext.manifest.api}")
+            info(f"Status: {ext.status}")
+            info(f"Path: {ext.manifest.path}")
+            info(f"Description: {ext.manifest.description}")
             if ext.manifest.requires:
-                console.print(f"Requires: {', '.join(ext.manifest.requires)}")
+                info(f"Requires: {', '.join(ext.manifest.requires)}")
             if ext.error:
-                console.print(f"Error: {ext.error}")
+                error(f"Error: {ext.error}")
             commands = result.registry.by_extension.get(ext.manifest.id, [])
             if commands:
-                console.print("Commands:")
+                info("Commands:")
                 for spec in commands:
                     aliases = f" (aliases: {', '.join(spec.aliases)})" if spec.aliases else ""
                     console.print(f"  - {spec.name}{aliases}: {spec.help}")
             return 0
-    console.print(f"[red]Unknown extension: {ext_id}[/red]")
+    error(f"Unknown extension: {ext_id}")
     return 2
 
 
@@ -112,10 +110,12 @@ def _build_command_parser(registry: ExtensionRegistry, command_name: str):
     # global convenience flags accepted after command too
     parser.add_argument("-p", "--play", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("-d", "--download", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--print-url", action="store_true", help=argparse.SUPPRESS)
     return parser, spec
 
 
-async def _run_command(config: Config, registry: ExtensionRegistry, modules: dict, spec, args, download: bool) -> int:
+async def _run_command(config: Config, registry: ExtensionRegistry, modules: dict, spec, args,
+                       download: bool, *, print_url: bool = False) -> int:
     # Merge extension defaults (manifest) with config overrides.
     settings = config.extension_settings(spec.extension_id)
     manifest = registry.manifests.get(spec.extension_id)
@@ -178,6 +178,20 @@ async def _run_command(config: Config, registry: ExtensionRegistry, modules: dic
         name = safe + suffix.lower()
         media.filename = name
         media.output_path = Media._available_path(media.download_dir / name)
+
+    if print_url:
+        print(media.url)
+        return 0
+
+    # Polished summary
+    try:
+        kind_label = "Stream" if result.kind == "stream" else ("Magnet" if str(result.url).startswith("magnet:") else "Media")
+        info(f"Resolved ({kind_label}): {result.title or 'Untitled'}")
+    except Exception:
+        pass
+    console.print(f"Final URL: {media.url}", markup=False, soft_wrap=True)
+    action = "download" if download else ("play/stream" if result.kind != "stream" else "stream")
+    info(f"Next action: {action}")
     return 0 if media.process(download) else 1
 
 
@@ -217,7 +231,6 @@ def main(argv: list[str] | None = None) -> int:
         # --help with no command: print custom help including dynamic commands.
         if ("--help" in argv or "-h" in argv):
             # if command-specific help, let command parser handle later
-            # detect command token roughly
             tokens = [a for a in argv if not a.startswith("-")]
             cmd = tokens[0] if tokens else None
             if cmd in ("extensions", "self"):
@@ -229,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
                 parser.print_help()
                 if not load_result.extensions:
                     resolved = ", ".join(str(p) for p in (load_result.roots or [])) or "(none)"
-                    console.print(f"\n[dim]No extensions loaded. Configure extensions_dirs/extensions_dir or use --extensions-dir. Resolved: {resolved}[/dim]")
+                    warn(f"No extensions loaded. Configure extensions_dirs/extensions_dir or use --extensions-dir. Resolved: {resolved}")
                 return 0
 
         ns, globals_, command, command_argv = parse_argv(argv, load_result.registry)
@@ -250,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
 
         parser, spec = _build_command_parser(load_result.registry, command)
         if parser is None or spec is None:
-            console.print(f"[red]Unknown command: {command}[/red]")
+            error(f"Unknown command: {command}")
             return 2
         try:
             cmd_args = parser.parse_args(command_argv)
@@ -267,14 +280,18 @@ def main(argv: list[str] | None = None) -> int:
             console.print("[red]--play and --download cannot be used together.[/red]")
             return 2
 
-        return asyncio.run(_run_command(config, load_result.registry, load_result.modules, spec, cmd_args, download))
+        print_url = globals_.print_url or getattr(cmd_args, "print_url", False)
+        return asyncio.run(
+            _run_command(config, load_result.registry, load_result.modules, spec, cmd_args, download,
+                         print_url=print_url)
+        )
 
     except KeyboardInterrupt:
-        console.print("\n[yellow]Interrupted.[/yellow]")
+        warn("Interrupted.")
         return 130
     except SelectionCancelled:
-        console.print("\n[yellow]Selection cancelled.[/yellow]")
+        warn("Selection cancelled.")
         return 130
     except (EigaError, ValueError) as exc:
-        console.print(f"[red]{exc}[/red]")
+        error(str(exc))
         return 1

@@ -14,6 +14,7 @@ Source of truth: `eiga_cli/cli.py`, `eiga_cli/app.py`, extension `register()`/`c
 | `--player-version` | Print embedded `eiga-player` version and exit |
 | `-p`, `--play` | Resolve then play/stream via embedded player |
 | `-d`, `--download` | Resolve then download (default) |
+| `--print-url` | Resolve and print the final URL, then exit (no download/play) |
 | `--extensions-dir PATH` | Override extension directory for this run |
 | `--list-extensions` | List discovered extensions and status |
 | `--extension-info ID` | Show one extension's manifest/command details |

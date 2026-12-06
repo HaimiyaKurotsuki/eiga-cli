@@ -16,12 +16,9 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from rich.console import Console
-
 from . import player as player_bridge
+from .ui import console, error, info, success, warn
 from .utils import canonical_url, safe_header_items
-
-console = Console()
 
 
 class Media:
@@ -101,36 +98,70 @@ class Media:
 
     def _open_torrent(self) -> bool:
         """Hand a magnet to the OS torrent handler; the player is not involved."""
+        if urlsplit(self.url).scheme.lower() != "magnet":
+            console.print("[red]Refusing to open a non-magnet torrent link.[/red]")
+            return False
         try:
             opened = webbrowser.open(self.url)
         except (OSError, webbrowser.Error):
             opened = False
         if opened:
-            console.print("[green]Opened the magnet in your default torrent app.[/green]")
+            success("Opened the magnet in your default torrent app.")
             return True
-        console.print("[red]No torrent handler opened. Copy this magnet link:[/red]")
+        error("No torrent handler opened. Copy this magnet link:")
         console.print(self.url, markup=False, soft_wrap=True)
         return False
 
     def download(self) -> bool:
         if self.is_magnet:
             return self._open_torrent()
-        options = [("yt-dlp", "yt-dlp"), ("ffmpeg", "ffmpeg"), ("Browser", None)]
-        console.print("[cyan]Download with: 1) yt-dlp  2) ffmpeg  3) Browser[/cyan]")
-        selection = console.input("Choose 1–3: ").strip()
-        if selection not in {"1", "2", "3"}:
-            console.print("[yellow]Invalid choice; no download started.[/yellow]")
+        options = [
+            ("yt-dlp", "yt-dlp"),
+            ("ffmpeg", "ffmpeg"),
+            ("Browser", None),
+            ("Print URL", None),
+        ]
+        # Task 027: use styled prompt
+        try:
+            from InquirerPy import inquirer
+            from InquirerPy.base import Choice
+            try:
+                selected = inquirer.select(
+                    message="Download with",
+                    choices=[
+                        Choice(value="1", name="yt-dlp"),
+                        Choice(value="2", name="ffmpeg"),
+                        Choice(value="3", name="Browser"),
+                        Choice(value="4", name="Print URL"),
+                    ],
+                ).execute()
+            except KeyboardInterrupt:
+                warn("Cancelled.")
+                return False
+            except EOFError:
+                # Non-interactive stdin: fall back to the plain prompt below.
+                raise
+        except Exception:
+            # Fallback to simple prompt if InquirerPy is unavailable/non-interactive
+            info("Download with: 1) yt-dlp  2) ffmpeg  3) Browser  4) Print URL")
+            selected = console.input("Choose 1–4: ").strip()
+        selection = str(selected).strip()
+        if selection not in {"1", "2", "3", "4"}:
+            warn("Invalid choice; no download started.")
             return False
+        if selection == "4":
+            console.print(self.url, markup=False, soft_wrap=True)
+            return True
         if selection == "3":
             if webbrowser.open(self.url):
-                console.print("[green]Opened the media link in your browser.[/green]")
+                success("Opened the media link in your browser.")
                 return True
-            console.print("[red]Could not open a browser. Copy this URL instead:[/red]")
-            console.print(self.url)
+            error("Could not open a browser. Copy this URL instead:")
+            console.print(self.url, markup=False, soft_wrap=True)
             return False
         tool = options[int(selection) - 1][1]
         if not shutil.which(tool):
-            console.print(f"[red]{tool} is not installed. Choose another method.[/red]")
+            error(f"{tool} is not installed. Choose another method.")
             return False
         self.download_dir.mkdir(parents=True, exist_ok=True)
         if tool == "yt-dlp":
@@ -144,10 +175,10 @@ class Media:
             command.extend(["-i", self.url, "-c", "copy", str(self.output_path)])
         try:
             subprocess.run(command, check=True)
-            console.print(f"[green]Saved: {self.output_path}[/green]")
+            success(f"Saved: {self.output_path}")
             return True
         except (OSError, subprocess.CalledProcessError) as exc:
-            console.print(f"[red]Download failed:[/red] {exc}")
+            error(f"Download failed: {exc}")
             return False
 
     def stream(self) -> bool:
