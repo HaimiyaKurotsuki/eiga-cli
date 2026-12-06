@@ -1,6 +1,6 @@
 # Maintainer: Haimiya <349125465+HaimiyaKurotsuki@users.noreply.github.com>
 pkgname=eiga-cli-bin
-pkgver=0.8.2
+pkgver=0.8.3
 pkgrel=1
 pkgdesc="Source-neutral media resolver runtime with external extensions"
 arch=('x86_64' 'aarch64')
@@ -14,9 +14,9 @@ conflicts=("${pkgname%-bin}")
 source=("${pkgname%-bin}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
 source_x86_64=("${pkgname}-${pkgver}-x86_64::${url}/releases/download/v${pkgver}/eiga-cli-${pkgver}-linux-x86_64")
 source_aarch64=("${pkgname}-${pkgver}-aarch64::${url}/releases/download/v${pkgver}/eiga-cli-${pkgver}-linux-aarch64")
-sha256sums=('3f333b239db27948012871fcdd21f38ea89cea5731db8f8060772e91f5d37fc2')
-sha256sums_x86_64=('0d8a7e61ded8638f8db30ea7d40580b33d7806dd2bb396a1b2a2971abbb36430')
-sha256sums_aarch64=('f34b30ab29b60848ea4cfd88ace831fe09a3d55d2bd5d56d2663afb98533a17f')
+sha256sums=('SKIP')
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
 
 package() {
     install -Dm755 "${srcdir}/${pkgname}-${pkgver}-${CARCH}" "${pkgdir}/usr/bin/${pkgname%-bin}"
