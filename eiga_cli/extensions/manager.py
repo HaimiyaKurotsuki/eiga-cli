@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from ..api.errors import ApiMismatchError, EigaError, ExtensionError, ManifestError
+from ..ui import error
 from ..version import API_VERSION
 from .loader import api_compatible, discover_extension_dirs
 from .manifest import ExtensionManifest, ID_RE
@@ -122,6 +123,15 @@ def _looks_like_git_url(source: str) -> bool:
 
 def _prepare_source(source: str, ref: str | None) -> tuple[Path, str, str | None, bool]:
     """Return (source_dir, source_type, recorded_source, is_temporary)."""
+    source = source.strip()
+    if not source:
+        raise ExtensionError("Extension source is required")
+    if ref is not None:
+        ref = ref.strip()
+        if not ref:
+            raise ExtensionError("--ref cannot be empty")
+        if ref.startswith("-"):
+            raise ExtensionError("Invalid --ref value")
     path = Path(source).expanduser()
     if path.exists():
         if ref:
@@ -134,11 +144,13 @@ def _prepare_source(source: str, ref: str | None) -> tuple[Path, str, str | None
             f"Extension source not found: {source}\n"
             "Pass an existing directory or a git URL (https://..., git@..., file://...)."
         )
+    if source.startswith("-"):
+        raise ExtensionError("Invalid git source")
     temporary = Path(tempfile.mkdtemp(prefix="eiga-extensions-"))
     command = ["git", "clone", "--depth", "1"]
     if ref:
         command += ["--branch", ref]
-    command += [source, str(temporary)]
+    command += ["--", source, str(temporary)]
     try:
         completed = subprocess.run(command, capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
@@ -226,12 +238,44 @@ def _remove_path(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
+def _ignored_names(directory: str, names: list[str]) -> set[str]:
+    # shutil.ignore_patterns returns a callable(directory, names) -> set/list.
+    ignored = _COPY_IGNORE(directory, names)
+    return set(ignored)
+
+
+def _safe_copytree(source: Path, destination: Path) -> None:
+    """Copy extension files without following symlinks or special files."""
+    destination.mkdir(parents=True, exist_ok=False)
+    for root, dirs, files in os.walk(source, followlinks=False):
+        root_path = Path(root)
+        rel = root_path.relative_to(source)
+        ignored = _ignored_names(root, dirs + files)
+        dirs[:] = [d for d in dirs if d not in ignored]
+        dst_root = destination / rel
+        dst_root.mkdir(parents=True, exist_ok=True)
+        for name in dirs:
+            src = root_path / name
+            if src.is_symlink():
+                raise ExtensionError(f"Refusing symlink in extension source: {src}")
+        for name in files:
+            if name in ignored:
+                continue
+            src = root_path / name
+            dst = dst_root / name
+            if src.is_symlink():
+                raise ExtensionError(f"Refusing symlink in extension source: {src}")
+            if src.is_file():
+                shutil.copy2(src, dst)
+            # silently skip sockets/fifos/devices
+
+
 def _copy_extension(source: Path, destination: Path) -> None:
     """Copy into a staging dir, then swap it in to avoid partial installs."""
     staging = destination.with_name(f".{destination.name}.incoming-{uuid.uuid4().hex}")
     backup = destination.with_name(f".{destination.name}.backup-{uuid.uuid4().hex}")
     try:
-        shutil.copytree(source, staging, ignore=_COPY_IGNORE)
+        _safe_copytree(source, staging)
         if destination.exists():
             destination.rename(backup)
         staging.rename(destination)
@@ -719,6 +763,6 @@ def cli_main(argv: list[str], extensions_dir: Path | str, config_path: Path | st
             print(f"Config: {cfg_path}")
             return 0
     except EigaError as exc:
-        print(f"error: {exc}")
+        error(str(exc))
         return 1
     return 2
