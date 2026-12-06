@@ -2,9 +2,14 @@
 
 Usage:
     python scripts/check_bundle.py dist/eiga-cli linux-x86_64
+    python scripts/check_bundle.py dist/eiga-cli linux-x86_64 --allow-browser-only
 
 The target selects the platform-specific TLS checks. PyInstaller must be
 installed; no network access and no target execution is performed here.
+
+``--allow-browser-only`` relaxes only the Linux x86_64 native-webview checks so
+local maintainers can intentionally build a browser-only binary. Release builds
+must not use it.
 """
 
 from __future__ import annotations
@@ -63,9 +68,12 @@ def require_prefix(names: set[str], prefix: str, label: str) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        raise SystemExit("Usage: check_bundle.py ARCHIVE TARGET")
-    path, target = argv[1], argv[2]
+    args = list(argv[1:])
+    allow_browser_only = "--allow-browser-only" in args
+    args = [arg for arg in args if arg != "--allow-browser-only"]
+    if len(args) != 2:
+        raise SystemExit("Usage: check_bundle.py ARCHIVE TARGET [--allow-browser-only]")
+    path, target = args
     if target not in TARGETS:
         raise SystemExit(f"Unknown target {target!r}; expected one of {sorted(TARGETS)}")
     if not Path(path).is_file():
@@ -100,15 +108,19 @@ def main(argv: list[str]) -> int:
         require_prefix(names, "libcrypto.so", "OpenSSL library")
         if target == "linux-x86_64":
             # The x86_64 release binary must include the native webview backend;
-            # a browser-only x86_64 build is a packaging regression.
-            if "webview.platforms.gtk" not in pyz.toc:
-                raise SystemExit(
-                    "Missing bundled webview GTK backend (webview.platforms.gtk); "
-                    "linux-x86_64 builds must include the native player window")
-            for prefix in GNUTLS_LIBS:
-                require_prefix(names, prefix, "WebKit TLS library")
-            require_prefix(names, "gi_typelibs/WebKit2-", "WebKit2 typelib")
-            require_prefix(names, "gi_typelibs/Soup-", "Soup typelib")
+            # a browser-only x86_64 build is a packaging regression. Local
+            # maintainers can opt into that explicitly with --allow-browser-only.
+            if allow_browser_only:
+                print("note: --allow-browser-only set; skipping linux-x86_64 webview checks")
+            else:
+                if "webview.platforms.gtk" not in pyz.toc:
+                    raise SystemExit(
+                        "Missing bundled webview GTK backend (webview.platforms.gtk); "
+                        "linux-x86_64 builds must include the native player window")
+                for prefix in GNUTLS_LIBS:
+                    require_prefix(names, prefix, "WebKit TLS library")
+                require_prefix(names, "gi_typelibs/WebKit2-", "WebKit2 typelib")
+                require_prefix(names, "gi_typelibs/Soup-", "Soup typelib")
 
     print(f"{path}: player asset, modules and {target} TLS checks OK "
           f"({len(names)} archive entries)")

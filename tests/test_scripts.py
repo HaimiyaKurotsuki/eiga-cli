@@ -103,16 +103,24 @@ class BundleGuardContractTests(unittest.TestCase):
 @unittest.skipIf(check_bundle is None, "PyInstaller is not installed")
 class BundleGuardTests(unittest.TestCase):
     @staticmethod
-    def _archive(target: str, *, missing: tuple[str, ...] = (), upx: bool = False):
+    def _archive(target: str, *, missing: tuple[str, ...] = (), upx: bool = False,
+                 browser_only: bool = False):
         names = {"hls.min.js", "libtorrent/libtorrent.so"}
+        modules = set(check_bundle.PLAYER_MODULES)
         if target == "windows-x86_64":
             names |= {"libssl-3.dll", "libcrypto-3.dll", "python313.dll"}
         else:
             names |= {"libssl.so.3", "libcrypto.so.3"}
+            if target == "linux-x86_64" and not browser_only:
+                modules.add("webview.platforms.gtk")
+                names |= {"gi_typelibs/WebKit2-4.1.typelib", "gi_typelibs/Soup-3.0.typelib"}
+                for prefix in check_bundle.GNUTLS_LIBS:
+                    names.add(prefix if prefix.startswith("gio_modules/") else prefix + ".3")
         names -= set(missing)
+        modules -= set(missing)
 
         class FakePyz:
-            toc = set(check_bundle.PLAYER_MODULES) - set(missing)
+            toc = modules
 
         class FakeArchive:
             toc = names
@@ -125,13 +133,17 @@ class BundleGuardTests(unittest.TestCase):
 
         return FakeArchive()
 
-    def _run_guard(self, target: str, *, missing=(), upx=False):
+    def _run_guard(self, target: str, *, missing=(), upx=False, browser_only=False,
+                   allow_browser_only=False):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "binary"
             path.touch()
-            archive = self._archive(target, missing=missing, upx=upx)
+            archive = self._archive(target, missing=missing, upx=upx, browser_only=browser_only)
+            command = ["check_bundle.py", str(path), target]
+            if allow_browser_only:
+                command.append("--allow-browser-only")
             with mock.patch.object(check_bundle, "CArchiveReader", lambda _: archive):
-                return check_bundle.main(["check_bundle.py", str(path), target])
+                return check_bundle.main(command)
 
     def test_all_targets_pass_with_expected_contents(self):
         for target in sorted(check_bundle.TARGETS):
@@ -145,6 +157,23 @@ class BundleGuardTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self._run_guard("linux-x86_64", missing=missing)
 
+    def test_linux_x86_64_browser_only_requires_explicit_override(self):
+        with self.assertRaises(SystemExit):
+            self._run_guard("linux-x86_64", browser_only=True)
+        self.assertEqual(
+            self._run_guard("linux-x86_64", browser_only=True, allow_browser_only=True), 0
+        )
+
+    def test_browser_only_override_still_checks_shared_payload(self):
+        for missing in (("hls.min.js",), (check_bundle.PLAYER_MODULES[0],),
+                        ("libtorrent/libtorrent.so",)):
+            with self.subTest(missing=missing):
+                with self.assertRaises(SystemExit):
+                    self._run_guard(
+                        "linux-x86_64", missing=missing, browser_only=True,
+                        allow_browser_only=True,
+                    )
+
     def test_windows_upx_python_dll_fails(self):
         with self.assertRaises(SystemExit):
             self._run_guard("windows-x86_64", upx=True)
@@ -152,6 +181,24 @@ class BundleGuardTests(unittest.TestCase):
     def test_unknown_target_fails(self):
         with self.assertRaises(SystemExit):
             self._run_guard("termux-aarch64")
+
+
+class InstallerHardeningTests(unittest.TestCase):
+    def test_posix_build_from_source_requires_webview_by_default(self):
+        script = (bump_version.ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('webview_mode="1"', script)
+        self.assertIn('export EIGA_PLAYER_WEBVIEW="$webview_mode"', script)
+        self.assertIn("--allow-browser-only", script)
+        self.assertIn("--extra player-webview", script)
+        self.assertIn('"${APP_DIR}[player-webview]"', script)
+        self.assertNotIn("continuing for local build", script)
+        self.assertIn("refusing to install a broken binary", script)
+
+    def test_windows_build_from_source_sets_webview_and_has_override(self):
+        script = (bump_version.ROOT / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("$env:EIGA_PLAYER_WEBVIEW = '1'", script)
+        self.assertIn("-AllowBrowserOnly", script)
+        self.assertIn("'--allow-browser-only'", script)
 
 
 @unittest.skipIf(sys.version_info < (3, 11), "tomllib is required for these tests")

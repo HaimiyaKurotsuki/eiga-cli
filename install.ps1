@@ -8,6 +8,7 @@ param(
     [string]$Prefix = "",
     [switch]$BuildFromSource,
     [switch]$WithWebview,
+    [switch]$AllowBrowserOnly,
     [switch]$NoPathHint,
     [switch]$DryRun,
     [switch]$Yes,
@@ -26,7 +27,9 @@ Options:
   -Tag vX.Y.Z               Pin a release tag
   -Ref REF                  Git ref for source channel
   -BuildFromSource          Build PyInstaller binary from this checkout
-  -WithWebview              Source channel: install player-webview extra
+  -WithWebview              Source/build: install player-webview extra
+  -AllowBrowserOnly         -BuildFromSource only: allow a browser-only build
+                            (skips the native-webview bundle guard)
   -Prefix DIR               Install under DIR (test/dev)
   -NoPathHint               Do not print PATH instructions
   -DryRun                   Resolve and print actions only
@@ -86,6 +89,12 @@ if ($Channel -eq 'binary' -and -not (Supports-Binary) -and -not $BuildFromSource
     Die "no binary release is published for $osName/$arch; use -Channel source"
 }
 if ($Ref -and $Channel -ne 'source') { Die "-Ref is only supported for -Channel source" }
+if ($AllowBrowserOnly -and -not $BuildFromSource) {
+    Die "-AllowBrowserOnly is only valid with -BuildFromSource"
+}
+if ($AllowBrowserOnly -and $WithWebview) {
+    Die "-AllowBrowserOnly conflicts with -WithWebview"
+}
 
 function Get-LatestStableTag {
     $headers = @{ 'User-Agent' = 'eiga-cli-installer'; 'Accept' = 'application/vnd.github+json' }
@@ -268,6 +277,13 @@ function Install-BuildFromSource {
     Write-Host "version:  $Version"
     if ($DryRun) { Write-Host "dry-run:  would run uv sync + pyinstaller and install to $exe"; return }
 
+    if ($AllowBrowserOnly) {
+        $env:EIGA_PLAYER_WEBVIEW = '0'
+    } else {
+        $env:EIGA_PLAYER_WEBVIEW = '1'
+    }
+    Write-Host "webview:  $($env:EIGA_PLAYER_WEBVIEW) (EIGA_PLAYER_WEBVIEW)"
+
     $syncArgs = @('sync')
     if ($WithWebview) { $syncArgs += @('--extra', 'player-webview') }
     & uv @syncArgs
@@ -277,7 +293,9 @@ function Install-BuildFromSource {
 
     $bin = 'dist\eiga-cli.exe'
     if (-not (Test-Path $bin)) { throw "PyInstaller did not produce $bin" }
-    & python scripts/check_bundle.py $bin "windows-x86_64"
+    $checkArgs = @($bin, 'windows-x86_64')
+    if ($AllowBrowserOnly) { $checkArgs += '--allow-browser-only' }
+    & python scripts/check_bundle.py @checkArgs
     if ($LASTEXITCODE -ne 0) { throw "bundle check failed" }
     foreach ($flags in @(@('--help'), @('--version'))) {
         & $bin @flags | Out-Null
