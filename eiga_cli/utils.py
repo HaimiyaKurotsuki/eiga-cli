@@ -1,8 +1,10 @@
 """Small source-independent validation helpers."""
 
+from __future__ import annotations
+
 import re
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -15,24 +17,51 @@ def safe_header_items(headers: Any) -> list[tuple[str, str]]:
     """
     if not isinstance(headers, dict):
         return []
-    return [
-        (key, value)
-        for key, value in headers.items()
-        if isinstance(key, str) and isinstance(value, str)
-        and "\r" not in key + value and "\n" not in key + value
-    ]
+    cleaned: list[tuple[str, str]] = []
+    for key, value in headers.items():
+        if not (isinstance(key, str) and isinstance(value, str)):
+            continue
+        if "\r" in key + value or "\n" in key + value or "\x00" in key + value:
+            continue
+        key = key.strip()
+        if not key or not re.fullmatch(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+", key):
+            continue
+        cleaned.append((key, value.strip()))
+    return cleaned
+
+
+def _sanitize_component(value: str, *, safe: str) -> str:
+    # Preserve valid percent escapes; normalize everything else to safe bytes.
+    def repl(match: re.Match[str]) -> str:
+        return match.group(0).upper()
+    value = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", value)
+    value = re.sub(r"%[0-9A-Fa-f]{2}", repl, value)
+    return quote(value, safe=safe + "%")
 
 
 def canonical_url(value: str) -> str | None:
-    if not isinstance(value, str) or not value or any(ord(c) < 32 for c in value):
+    if not isinstance(value, str) or not value or any(ord(c) < 32 or c == "\x7f" for c in value):
+        return None
+    raw = value.strip()
+    if not raw:
         return None
     try:
-        parts = urlsplit(value)
-        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        parts = urlsplit(raw)
+        if parts.scheme.lower() != "https" or not parts.hostname or parts.username or parts.password:
             return None
-        _ = parts.port
-        path_query = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", parts.path + ("?" + parts.query if "?" in value.split("#",1)[0] else ""))
-        return str(httpx.URL(parts._replace(path=path_query.split("?",1)[0], query=path_query.split("?",1)[1] if "?" in path_query else "", fragment="").geturl()))
+        # Validate port/host formatting.
+        port = parts.port
+        hostname = parts.hostname.lower()
+        if port is None and ":" in parts.netloc and not parts.netloc.startswith("["):
+            return None
+        netloc = hostname
+        if port is not None:
+            netloc = f"[{hostname}]" if ":" in hostname else hostname
+            netloc = f"{netloc}:{port}"
+        path = _sanitize_component(parts.path or "/", safe="/:@!$&'()*+,;=-.~")
+        query = _sanitize_component(parts.query, safe="/?:@!$&'()*+,;=-.~")
+        normalized = urlunsplit(("https", netloc, path, query, ""))
+        return str(httpx.URL(normalized))
     except (ValueError, httpx.InvalidURL):
         return None
 
