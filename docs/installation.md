@@ -10,7 +10,7 @@ This document covers the supported install channels, paths, updates, and uninsta
 | `source` | Managed git clone + `uv` virtualenv | Yes (`eiga-cli self update`) | Termux, macOS, unsupported arch, contributors |
 | package manager | Installed by AUR/pipx/uv tool/system package | No (use the package manager) | You want OS/package-manager ownership |
 
-`eiga-cli self update` tracks **stable release tags** (`vX.Y.Z`) by default. Pre-releases are opt-in (`--pre`). A specific git ref is an explicit source-channel opt-in (`--ref`), never the default.
+`eiga-cli self update` tracks **stable release tags** (`vX.Y.Z`) by default. It checks the latest applicable target first and keeps the install unchanged when it is already current. Pre-releases are opt-in (`--pre`). A specific git ref is an explicit source-channel opt-in (`--ref`), never the default.
 
 ## Support matrix
 
@@ -70,6 +70,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -BuildFromSource
 
 `--build-from-source` builds the PyInstaller binary from the current checkout and installs it using the managed binary layout.
 
+On Linux x86_64 the local build requires the native player window: the installer sets `EIGA_PLAYER_WEBVIEW=1`, installs the `player-webview` extra, and refuses to install if PyInstaller cannot build the GTK/WebKit backend or if the bundle guard fails. Pass `--allow-browser-only` only when you intentionally want a browser-only local binary (for example on a machine without GTK/WebKit development packages). Windows `-BuildFromSource` likewise sets `EIGA_PLAYER_WEBVIEW=1`; `-AllowBrowserOnly` is the explicit override.
+
 ## Installer options
 
 Linux/macOS (`install.sh`):
@@ -80,7 +82,8 @@ Linux/macOS (`install.sh`):
 --tag vX.Y.Z
 --ref REF                 # source channel only
 --build-from-source
---with-webview            # source channel, Linux native player extra
+--with-webview            # source/build: install the Linux native player extra
+--allow-browser-only      # --build-from-source only: permit browser-only on linux-x86_64
 --prefix DIR              # test/dev install root override
 --dry-run
 --no-path-hint
@@ -88,7 +91,7 @@ Linux/macOS (`install.sh`):
 --help
 ```
 
-Windows (`install.ps1`): `-Channel`, `-Version`, `-Tag`, `-Ref`, `-BuildFromSource`, `-WithWebview`, `-Prefix`, `-NoPathHint`, `-DryRun`, `-Yes`, `-Help`.
+Windows (`install.ps1`): `-Channel`, `-Version`, `-Tag`, `-Ref`, `-BuildFromSource`, `-WithWebview`, `-AllowBrowserOnly`, `-Prefix`, `-NoPathHint`, `-DryRun`, `-Yes`, `-Help`.
 
 Environment overrides: `EIGA_REPO`, `EIGA_RELEASE_BASE`, `EIGA_API_BASE`, `EIGA_INSTALL_ROOT`, `EIGA_BIN_DIR` (POSIX), `EIGA_NO_SMOKE=1`.
 
@@ -136,12 +139,17 @@ Exit codes for `self check-update`: `0` up to date, `10` update available, `1` e
 
 Behavior:
 
+- `self update` is the normal command: it resolves the latest applicable target, then installs only if an update is needed. On an up-to-date install it prints `eiga-cli is already up to date (X.Y.Z).` and exits `0` without downloading or installing anything (the check itself may contact GitHub).
+- `self check-update` remains the scriptable inspection command and does not mutate the install.
 - Default update target is the latest **stable** GitHub release tag.
 - `--pre` opts into prereleases.
-- `--ref` is source-channel only and is an explicit opt-in.
+- `--version` / `--tag` pin a target; if it matches the installed version, the update is a no-op unless `--force`.
+- `--ref` is source-channel only and is an explicit opt-in; it always reapplies that ref, even when the installed version label matches.
+- `--force` explicitly reinstalls/reapplies even when the resolved target is already current.
+- `--dry-run` prints `Would update ...` only when an update is needed; otherwise it prints the up-to-date message.
 - Downgrades are refused unless `--force`.
 - Binary updates download the release asset, verify its SHA-256 against `SHA256SUMS`, smoke-test `--version`, keep the previous binary as `*.old`, then swap atomically.
-- Windows: if the running exe cannot be replaced in place, the updater stages the new binary and writes a helper script to finish the swap after exit.
+- Windows: if the running exe cannot be replaced in place, the updater stages the new binary and writes a helper script to finish the swap after exit. Install metadata is not rewritten in that path; `self info`/`self check-update` may report the previous version until the next installer or `self update` run refreshes it.
 - Source updates require a managed git checkout (`app/.git`), refuse a dirty tree unless `--force`, fetch tags, checkout the target ref, re-run `uv sync --no-dev` (Termux skips libtorrent), and refresh the launcher.
 - Concurrent updates are blocked by a lock file (`.update.lock` in the install root).
 - Updates never overwrite user config, extensions, or cache.
@@ -193,7 +201,9 @@ After that, `eiga-cli self info` will show install metadata and `eiga-cli self u
 - **Checksum mismatch**: retry; if it persists, check network/proxy interference. The current install is left unchanged.
 - **GitHub API rate limit**: pin a version (`--version X.Y.Z`) or retry later.
 - **No binary for this platform**: use `--channel source` (macOS/Termux/unsupported arch).
-- **Windows "file in use" during update**: close the running `eiga-cli` process; if the updater staged a helper script, run it after exit.
+- **Windows "file in use" during update**: close the running `eiga-cli` process; if the updater staged a helper script, run it after exit. The staged-swap path leaves `install.json` at the previous version; run the installer or `eiga-cli self update` once more to refresh metadata.
+- **`--build-from-source` fails the webview/bundle check**: install the GTK/WebKit development packages (and `uv`), or pass `--allow-browser-only` only if you intentionally want a browser-only local binary.
+- **`self update` says "already up to date" but you want to reinstall**: rerun with `--force` (or reinstall with the installer).
 - **Source update says "dirty tree"**: inspect local changes in the managed app dir, then rerun with `--force` only if you want to discard them.
 - **Stale update lock**: if no update is running, delete the reported `.update.lock` file.
 - **Python version errors (source channel)**: use Python 3.10–3.13.

@@ -26,3 +26,8 @@
 | DONE | 2026-12-05 | Post-refactor wrap-up, release notes, and manual/live validation plan | [022-post-refactor-wrapup-and-validation.md](tasks/022-post-refactor-wrapup-and-validation.md) |
 | DONE | 2026-12-06 | Codebase cleanup and organization pass | [023-codebase-cleanup-and-organization.md](tasks/023-codebase-cleanup-and-organization.md) |
 | TODO | 2026-12-06 | Hybrid Install and Self-Update | [024-hybrid-install-and-self-update.md](tasks/024-hybrid-install-and-self-update.md) |
+| DONE | 2026-12-06 | Packaging hardening and one-command self update | [025-packaging-issues-and-self-update-ux.md](tasks/025-packaging-issues-and-self-update-ux.md) |
+| TODO | 2026-12-06 | TUI design system and semantic message styles | [026-tui-design-system-and-message-styles.md](tasks/026-tui-design-system-and-message-styles.md) |
+| TODO | 2026-12-06 | Navigation and prompt UX with go-back support | [027-navigation-and-prompt-ux.md](tasks/027-navigation-and-prompt-ux.md) |
+| TODO | 2026-12-06 | Loading animations and progress feedback for operations | [028-loading-animations-and-progress-feedback.md](tasks/028-loading-animations-and-progress-feedback.md) |
+| TODO | 2026-12-06 | Polish output surfaces and media action flow | [029-polish-output-surfaces-and-media-flow.md](tasks/029-polish-output-surfaces-and-media-flow.md) |

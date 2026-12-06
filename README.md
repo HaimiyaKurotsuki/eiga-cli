@@ -35,6 +35,8 @@ eiga-cli --help
 
 With [uv](https://docs.astral.sh/uv/): `uv sync` then `uv run eiga-cli --help`. For the native player window on Linux desktops, use `uv sync --extra player-webview`; plain `uv sync` may fall back to the browser player.
 
+To build and install the managed binary from a checkout, use `./install.sh --build-from-source`. On Linux x86_64 this requires the native webview backend and fails the bundle guard if it is missing; `--allow-browser-only` is the explicit override for an intentional browser-only local build. Windows uses `install.ps1 -BuildFromSource` (with `-AllowBrowserOnly` as the override).
+
 Termux has no published binary and no libtorrent wheel; see [docs/installation.md](docs/installation.md#development-from-a-checkout) for the source install steps.
 
 ## Extensions
