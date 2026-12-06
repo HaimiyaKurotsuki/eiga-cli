@@ -1,6 +1,6 @@
 # Maintainer: Haimiya <349125465+HaimiyaKurotsuki@users.noreply.github.com>
 pkgname=eiga-cli-bin
-pkgver=0.8.5
+pkgver=0.8.6
 pkgrel=1
 pkgdesc="Source-neutral media resolver runtime with external extensions"
 arch=('x86_64' 'aarch64')
