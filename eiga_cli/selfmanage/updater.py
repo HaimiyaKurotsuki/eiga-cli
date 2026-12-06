@@ -21,6 +21,7 @@ from .managers import detect_package_manager
 from .metadata import InstallMetadata, read_metadata_strict, remove_metadata, utc_now, write_metadata
 from .paths import InstallPaths, asset_filename, install_paths, is_termux, repo_url
 from .releases import (
+    CHECKSUMS_ASSET,
     Release,
     compare_versions,
     download_file,
@@ -162,6 +163,11 @@ def check_update(
     )
 
 
+def _already_up_to_date(metadata: InstallMetadata, current: str | None = None) -> str:
+    current = current or metadata.version or _version_or_unknown(metadata)
+    return f"eiga-cli is already up to date ({current})."
+
+
 def _assert_not_downgrade(current: str, target: str, *, force: bool) -> None:
     if force:
         return
@@ -288,11 +294,14 @@ def _binary_update(
                 helper = _windows_apply_helper(staged, paths.exe, paths.backup, os.getpid())
                 # Metadata is intentionally not rewritten here: the swap happens
                 # after this process exits. The helper replaces the binary; rerun
-                # `eiga-cli self update`/installer if you need metadata refreshed.
+                # the installer or `eiga-cli self update` to refresh metadata if
+                # `self info` still reports the previous version after the swap.
                 return (
                     f"Downloaded and verified {release.version}. The running Windows executable cannot be "
                     f"replaced in place.\nClose eiga-cli, then run this to finish the swap:\n  {helper}\n"
-                    f"Then open a new terminal and run: eiga-cli --version"
+                    f"Then open a new terminal and run: eiga-cli --version\n"
+                    f"Note: install metadata is refreshed by the next installer/update run; "
+                    f"`self info` may show the previous version until then."
                 )
 
             # Not the running file (or different path): replace directly.
@@ -365,6 +374,7 @@ def _source_update(
     force: bool,
     dry_run: bool,
     client: httpx.Client | None,
+    target: tuple[str, str, str] | None = None,
 ) -> str:
     app_dir = Path(metadata.app_path) if metadata.app_path else paths.app_dir
     git_dir = app_dir / ".git"
@@ -381,9 +391,11 @@ def _source_update(
             "Commit/stash them, or pass --force to discard and continue."
         )
 
-    target_ref, version_label, tag_label = _resolve_source_ref(
-        metadata, version=version, tag=tag, ref=ref, pre=pre, client=client,
-    )
+    if target is None:
+        target = _resolve_source_ref(
+            metadata, version=version, tag=tag, ref=ref, pre=pre, client=client,
+        )
+    target_ref, version_label, tag_label = target
     if tag_label:
         _assert_not_downgrade(metadata.version, version_label, force=force)
 
@@ -465,12 +477,30 @@ def perform_update(
             headers={"User-Agent": "eiga-cli-self-update", "Accept": "application/vnd.github+json"},
         ) as client:
             if metadata.channel == "binary":
+                _can_self_update_binary(paths, metadata)
                 release = resolve_release(version=version, tag=tag, include_prerelease=pre, client=client)
+                current = metadata.version or _version_or_unknown(metadata)
+                if not force and release.version.lstrip("v") == current.lstrip("v"):
+                    return _already_up_to_date(metadata, current)
                 return _binary_update(paths, metadata, release, force=force, dry_run=dry_run, client=client)
             if metadata.channel == "source":
+                target = _resolve_source_ref(
+                    metadata, version=version, tag=tag, ref=ref, pre=pre, client=client,
+                )
+                _, version_label, tag_label = target
+                current = metadata.version or _version_or_unknown(metadata)
+                # Explicit --ref is an opt-in reapply (e.g. tracking a branch), so
+                # only the default/pinned stable-tag path gets the no-op shortcut.
+                if (
+                    not force
+                    and not ref
+                    and tag_label
+                    and version_label.lstrip("v") == current.lstrip("v")
+                ):
+                    return _already_up_to_date(metadata, current)
                 return _source_update(
                     paths, metadata, version=version, tag=tag, ref=ref, pre=pre,
-                    force=force, dry_run=dry_run, client=client,
+                    force=force, dry_run=dry_run, client=client, target=target,
                 )
             raise SelfManageError(f"Unsupported install channel {metadata.channel!r}")
     finally:

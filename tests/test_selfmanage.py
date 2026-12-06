@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from eiga_cli.selfmanage.metadata import InstallMetadata, read_metadata, write_metadata
+from eiga_cli.selfmanage import updater
 from eiga_cli.selfmanage.paths import asset_filename, install_paths, target_suffix
 from eiga_cli.selfmanage.releases import (
     compare_versions,
@@ -174,6 +175,145 @@ class ManagerDetectionTests(unittest.TestCase):
         self.assertIsNotNone(info)
         assert info is not None
         self.assertEqual(info.name, "pacman")
+
+
+class PerformUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.paths = install_paths(
+            "linux", "x86_64", home=Path(self._tmp.name), env={}
+        )
+        self.binary_meta = InstallMetadata(
+            channel="binary", version="0.8.2", tag="v0.8.2",
+            app_path=str(self.paths.app_dir), exe_path=str(self.paths.exe),
+        )
+        self.source_meta = InstallMetadata(
+            channel="source", version="0.8.2", tag="v0.8.2", ref="v0.8.2",
+            app_path=str(self.paths.app_dir), exe_path=str(self.paths.exe),
+        )
+
+    def _binary(self, metadata=None):
+        return mock.patch.object(
+            updater, "require_managed",
+            return_value=(self.paths, metadata or self.binary_meta),
+        )
+
+    def _source(self, metadata=None):
+        return mock.patch.object(
+            updater, "require_managed",
+            return_value=(self.paths, metadata or self.source_meta),
+        )
+
+    def test_binary_same_version_is_noop(self):
+        release = Release(tag="v0.8.2", version="0.8.2")
+        with self._binary(), \
+                mock.patch.object(updater, "resolve_release", return_value=release), \
+                mock.patch.object(updater, "_binary_update") as binary_update:
+            result = updater.perform_update(paths=self.paths)
+        self.assertIn("already up to date", result)
+        self.assertIn("0.8.2", result)
+        binary_update.assert_not_called()
+
+    def test_binary_newer_version_updates(self):
+        release = Release(tag="v0.8.3", version="0.8.3")
+        with self._binary(), \
+                mock.patch.object(updater, "resolve_release", return_value=release), \
+                mock.patch.object(updater, "_binary_update", return_value="Updated") as binary_update:
+            result = updater.perform_update(paths=self.paths)
+        self.assertEqual(result, "Updated")
+        kwargs = binary_update.call_args.kwargs
+        self.assertFalse(kwargs["force"])
+        self.assertFalse(kwargs["dry_run"])
+
+    def test_binary_force_reapplies_same_version(self):
+        release = Release(tag="v0.8.2", version="0.8.2")
+        with self._binary(), \
+                mock.patch.object(updater, "resolve_release", return_value=release), \
+                mock.patch.object(updater, "_binary_update", return_value="Reinstalled") as binary_update:
+            result = updater.perform_update(paths=self.paths, force=True)
+        self.assertEqual(result, "Reinstalled")
+        self.assertTrue(binary_update.call_args.kwargs["force"])
+
+    def test_binary_dry_run_same_version_is_noop(self):
+        release = Release(tag="v0.8.2", version="0.8.2")
+        with self._binary(), \
+                mock.patch.object(updater, "resolve_release", return_value=release), \
+                mock.patch.object(updater, "_binary_update") as binary_update:
+            result = updater.perform_update(paths=self.paths, dry_run=True)
+        self.assertIn("already up to date", result)
+        binary_update.assert_not_called()
+
+    def test_binary_dry_run_newer_version_plans_update(self):
+        release = Release(tag="v0.8.3", version="0.8.3")
+        with self._binary(), \
+                mock.patch.object(updater, "resolve_release", return_value=release), \
+                mock.patch.object(
+                    updater, "_binary_update", return_value="Would update 0.8.2 -> 0.8.3",
+                ) as binary_update:
+            result = updater.perform_update(paths=self.paths, dry_run=True)
+        self.assertIn("Would update", result)
+        self.assertTrue(binary_update.call_args.kwargs["dry_run"])
+
+    def test_source_same_version_is_noop(self):
+        target = ("v0.8.2", "0.8.2", "v0.8.2")
+        with self._source(), \
+                mock.patch.object(updater, "_resolve_source_ref", return_value=target), \
+                mock.patch.object(updater, "_source_update") as source_update:
+            result = updater.perform_update(paths=self.paths)
+        self.assertIn("already up to date", result)
+        source_update.assert_not_called()
+
+    def test_source_newer_version_updates_with_resolved_target(self):
+        target = ("v0.8.3", "0.8.3", "v0.8.3")
+        with self._source(), \
+                mock.patch.object(updater, "_resolve_source_ref", return_value=target), \
+                mock.patch.object(updater, "_source_update", return_value="Updated source") as source_update:
+            result = updater.perform_update(paths=self.paths)
+        self.assertEqual(result, "Updated source")
+        kwargs = source_update.call_args.kwargs
+        self.assertEqual(kwargs["target"], target)
+        self.assertFalse(kwargs["force"])
+
+    def test_source_force_reapplies_same_version(self):
+        target = ("v0.8.2", "0.8.2", "v0.8.2")
+        with self._source(), \
+                mock.patch.object(updater, "_resolve_source_ref", return_value=target), \
+                mock.patch.object(updater, "_source_update", return_value="Reapplied") as source_update:
+            result = updater.perform_update(paths=self.paths, force=True)
+        self.assertEqual(result, "Reapplied")
+        self.assertTrue(source_update.call_args.kwargs["force"])
+
+    def test_source_explicit_ref_always_reapplies(self):
+        target = ("main", "main", "")
+        with self._source(), \
+                mock.patch.object(updater, "_resolve_source_ref", return_value=target), \
+                mock.patch.object(updater, "_source_update", return_value="Updated ref") as source_update:
+            result = updater.perform_update(paths=self.paths, ref="main")
+        self.assertEqual(result, "Updated ref")
+        kwargs = source_update.call_args.kwargs
+        self.assertEqual(kwargs["ref"], "main")
+        self.assertEqual(kwargs["target"], target)
+
+    def test_source_dry_run_same_version_is_noop(self):
+        target = ("v0.8.2", "0.8.2", "v0.8.2")
+        with self._source(), \
+                mock.patch.object(updater, "_resolve_source_ref", return_value=target), \
+                mock.patch.object(updater, "_source_update") as source_update:
+            result = updater.perform_update(paths=self.paths, dry_run=True)
+        self.assertIn("already up to date", result)
+        source_update.assert_not_called()
+
+    def test_source_dry_run_newer_version_plans_update(self):
+        target = ("v0.8.3", "0.8.3", "v0.8.3")
+        with self._source(), \
+                mock.patch.object(updater, "_resolve_source_ref", return_value=target), \
+                mock.patch.object(
+                    updater, "_source_update", return_value="Would update source install",
+                ) as source_update:
+            result = updater.perform_update(paths=self.paths, dry_run=True)
+        self.assertIn("Would update", result)
+        self.assertTrue(source_update.call_args.kwargs["dry_run"])
 
 
 class SelfCommandTests(unittest.TestCase):
