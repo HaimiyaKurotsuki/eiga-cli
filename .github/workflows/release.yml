@@ -175,7 +175,7 @@ jobs:
               if [ "$TARGET" = "linux-x86_64" ]; then
                 yum install -y cairo-devel glib2-devel libffi-devel gtk3-devel \
                   gobject-introspection-devel pkgconf-pkg-config
-                yum install -y 'dnf-command(config-manager)' >/dev/null 2>&1 || true
+                yum install -y yum-utils >/dev/null 2>&1 || true
                 yum config-manager --set-enabled powertools >/dev/null 2>&1 \
                   || yum config-manager --set-enabled PowerTools >/dev/null 2>&1 \
                   || yum config-manager --set-enabled crb >/dev/null 2>&1 || true
