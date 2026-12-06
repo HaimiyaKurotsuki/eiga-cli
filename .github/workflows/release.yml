@@ -125,11 +125,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Build the native-webview target on Ubuntu 22.04: its GIRepository
+          # (1.72) and WebKitGTK 4.1 packages satisfy PyGObject/pywebview while
+          # keeping the glibc baseline at 2.35 (Ubuntu 22.04+, Debian 12+,
+          # RHEL 9+). The manylinux_2_28 image only has GIRepository 1.56, which
+          # is too old for any Python 3.13-compatible PyGObject.
           - target: linux-x86_64
-            runner: ubuntu-latest
+            runner: ubuntu-22.04
             suffix: linux-x86_64
             ext: ""
-            image: ghcr.io/yt-dlp/manylinux_2_28_x86_64-shared
+            image: ""
           - target: linux-aarch64
             runner: ubuntu-24.04-arm
             suffix: linux-aarch64
@@ -156,8 +161,36 @@ jobs:
           echo "ARTIFACT_NAME=${BASE_NAME}${{ matrix.ext }}" >> "$GITHUB_ENV"
           echo "ARTIFACT_PATH=dist/${BASE_NAME}${{ matrix.ext }}" >> "$GITHUB_ENV"
 
-      - name: Build Linux binary (manylinux 2.28)
-        if: matrix.target == 'linux-x86_64' || matrix.target == 'linux-aarch64'
+      - name: Build linux-x86_64 binary (native GTK/WebKit)
+        if: matrix.target == 'linux-x86_64'
+        shell: bash
+        env:
+          EIGA_PLAYER_WEBVIEW: "1"
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcairo2-dev libgirepository1.0-dev libglib2.0-dev libffi-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install "pyinstaller>=6.21.0"
+          python scripts/install_build_deps.py
+          # PyGObject 3.51+ requires girepository-2.0 (GLib >= 2.80). 3.50.1 is
+          # the last release that builds against girepository-1.0 and supports
+          # Python 3.13, which is what the 22.04 runner provides.
+          python -m pip install "PyGObject==3.50.1"
+          python -m pip install ".[player-webview]"
+          python -m PyInstaller --clean --noconfirm eiga-cli.spec
+          mv dist/eiga-cli "dist/$BASE_NAME"
+          test -f "dist/$BASE_NAME"
+          python scripts/check_bundle.py "dist/$BASE_NAME" linux-x86_64
+          "dist/$BASE_NAME" --version
+          "dist/$BASE_NAME" --help >/dev/null
+          "dist/$BASE_NAME" --player-version
+          "dist/$BASE_NAME" --_yt-dlp --version
+
+      - name: Build linux-aarch64 binary (manylinux 2.28)
+        if: matrix.target == 'linux-aarch64'
         shell: bash
         run: |
           set -euo pipefail
@@ -168,25 +201,11 @@ jobs:
             "${{ matrix.image }}" bash -c '
               set -euxo pipefail
               PY=/opt/shared-cpython-3.13/bin/python3.13
-              if [ ! -x "$PY" ]; then PY=/opt/shared-cpython-3.12/bin/python3.12; fi
+              test -x "$PY"
+              export EIGA_PLAYER_WEBVIEW=0
               "$PY" -m pip install --upgrade pip setuptools wheel
               "$PY" -m pip install "pyinstaller>=6.21.0"
               "$PY" scripts/install_build_deps.py
-              if [ "$TARGET" = "linux-x86_64" ]; then
-                yum install -y cairo-devel glib2-devel libffi-devel gtk3-devel \
-                  gobject-introspection-devel pkgconf-pkg-config
-                yum install -y yum-utils >/dev/null 2>&1 || true
-                yum config-manager --set-enabled powertools >/dev/null 2>&1 \
-                  || yum config-manager --set-enabled PowerTools >/dev/null 2>&1 \
-                  || yum config-manager --set-enabled crb >/dev/null 2>&1 || true
-                yum install -y webkit2gtk3-devel \
-                  || yum install -y webkit2gtk4.0-devel \
-                  || yum install -y webkit2gtk4.1-devel
-                "$PY" -m pip install ".[player-webview]"
-                export EIGA_PLAYER_WEBVIEW=1
-              else
-                export EIGA_PLAYER_WEBVIEW=0
-              fi
               "$PY" -m PyInstaller --clean --noconfirm eiga-cli.spec
               mv dist/eiga-cli "dist/$BASE_NAME"
               test -f "dist/$BASE_NAME"
@@ -197,8 +216,8 @@ jobs:
               "dist/$BASE_NAME" --_yt-dlp --version
             '
 
-      - name: Set up Python (Windows)
-        if: matrix.target == 'windows-x86_64'
+      - name: Set up Python
+        if: matrix.target != 'linux-aarch64'
         uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
