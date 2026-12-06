@@ -14,9 +14,9 @@ conflicts=("${pkgname%-bin}")
 source=("${pkgname%-bin}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
 source_x86_64=("${pkgname}-${pkgver}-x86_64::${url}/releases/download/v${pkgver}/eiga-cli-${pkgver}-linux-x86_64")
 source_aarch64=("${pkgname}-${pkgver}-aarch64::${url}/releases/download/v${pkgver}/eiga-cli-${pkgver}-linux-aarch64")
-sha256sums=('SKIP')
-sha256sums_x86_64=('SKIP')
-sha256sums_aarch64=('SKIP')
+sha256sums=('82bac1d49eae0437fd73cfdadc0f24e29b6fd76efacea6dad6a0cf40da24f9b1')
+sha256sums_x86_64=('0029eccbe017a5d1cbe56eeb982f8ac8bca024a7fcd122089921a531ee013e4e')
+sha256sums_aarch64=('fcde987e585cb7244af273c3b916472c8a06f2d0beb1d43ef3de421f14805600')
 
 package() {
     install -Dm755 "${srcdir}/${pkgname}-${pkgver}-${CARCH}" "${pkgdir}/usr/bin/${pkgname%-bin}"
