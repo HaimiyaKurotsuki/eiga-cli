@@ -22,6 +22,10 @@ This document covers the supported install channels, paths, updates, and uninsta
 | macOS (arm64/x86_64) | No (source only for now) | Yes |
 | Termux (aarch64) | No (source only) | Yes (libtorrent skipped) |
 
+The Linux x86_64 release binary is built on Ubuntu 22.04 and requires glibc
+2.35+ (Ubuntu 22.04+, Debian 12+, RHEL 9+) plus WebKitGTK 4.1 for the native
+player window. Use the source channel on older distributions.
+
 ## Quick install
 
 ### Linux / macOS
